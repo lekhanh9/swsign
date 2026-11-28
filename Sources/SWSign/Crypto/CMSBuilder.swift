@@ -71,14 +71,15 @@ public enum CMSBuilder {
         }
 
         if !cdHash256List.isEmpty {
-            let values: [Data] = try cdHash256List.map { digest32 in
+            let oid256 = try ASN1Helper.encodeOID(OID.appleCDHashes2)
+            let values: [Data] = cdHash256List.map { digest32 in
                 ASN1Helper.sequence([
                     sha256AlgId,
                     ASN1Helper.octetString(digest32)
                 ])
             }
             let cdHashes2Attr = ASN1Helper.sequence([
-                try ASN1Helper.encodeOID(OID.appleCDHashes2),
+                oid256,
                 ASN1Helper.set(values)
             ])
             attrs.append(cdHashes2Attr)

@@ -7,51 +7,51 @@ public enum CodeResourcesBuilder {
         "^.*\\.lproj/": [
             "optional": true,
             "weight": 1000.0
-        ],
+        ] as [String: any Sendable],
         "^.*\\.lproj/locversion.plist$": [
             "omit": true,
             "weight": 1100.0
-        ],
+        ] as [String: any Sendable],
         "^Base\\.lproj/": [
             "weight": 1010.0
-        ],
+        ] as [String: any Sendable],
         "^version.plist$": true
     ]
 
     public static let defaultRules2: [String: any Sendable] = [
         ".*\\.dSYM($|/)": [
             "weight": 11.0
-        ],
+        ] as [String: any Sendable],
         "^(.*/)?\\.DS_Store$": [
             "omit": true,
             "weight": 2000.0
-        ],
+        ] as [String: any Sendable],
         "^.*": true,
         "^.*\\.lproj/": [
             "optional": true,
             "weight": 1000.0
-        ],
+        ] as [String: any Sendable],
         "^.*\\.lproj/locversion.plist$": [
             "omit": true,
             "weight": 1100.0
-        ],
+        ] as [String: any Sendable],
         "^Base\\.lproj/": [
             "weight": 1010.0
-        ],
+        ] as [String: any Sendable],
         "^Info\\.plist$": [
             "omit": true,
             "weight": 20.0
-        ],
+        ] as [String: any Sendable],
         "^PkgInfo$": [
             "omit": true,
             "weight": 20.0
-        ],
+        ] as [String: any Sendable],
         "^embedded\\.provisionprofile$": [
             "weight": 20.0
-        ],
+        ] as [String: any Sendable],
         "^version\\.plist$": [
             "weight": 20.0
-        ]
+        ] as [String: any Sendable]
     ]
 
     private struct CompiledRule {

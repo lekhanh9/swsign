@@ -79,34 +79,34 @@ public final class AnisetteDataManager: @unchecked Sendable {
 
     public static func validateAndCreateAnisetteData(from dictionary: [String: String]) throws -> AnisetteData {
         let required = [
-            Constants.Anisette.Headers.machineID,
-            Constants.Anisette.Headers.oneTimePassword,
-            Constants.Anisette.Headers.localUserID,
-            Constants.Anisette.Headers.routingInfo,
-            Constants.Anisette.Headers.deviceID,
-            Constants.Anisette.Headers.serialNumber,
-            Constants.Anisette.Headers.clientInfo,
-            Constants.Anisette.Headers.userAgent,
-            Constants.Anisette.Headers.clientTime,
-            Constants.Anisette.Headers.locale,
-            Constants.Anisette.Headers.timeZone
+            AnisetteConstants.Headers.machineID,
+            AnisetteConstants.Headers.oneTimePassword,
+            AnisetteConstants.Headers.localUserID,
+            AnisetteConstants.Headers.routingInfo,
+            AnisetteConstants.Headers.deviceID,
+            AnisetteConstants.Headers.serialNumber,
+            AnisetteConstants.Headers.clientInfo,
+            AnisetteConstants.Headers.userAgent,
+            AnisetteConstants.Headers.clientTime,
+            AnisetteConstants.Headers.locale,
+            AnisetteConstants.Headers.timeZone
         ]
         let missing = required.filter { dictionary[$0]?.isEmpty ?? true }
         guard missing.isEmpty else {
             throw DeveloperPortalError.invalidAnisetteData(cause: "Missing keys: \(missing.joined(separator: ", "))")
         }
         return AnisetteData(
-            machineID: dictionary[Constants.Anisette.Headers.machineID]!,
-            oneTimePassword: dictionary[Constants.Anisette.Headers.oneTimePassword]!,
-            localUserID: dictionary[Constants.Anisette.Headers.localUserID]!,
-            routingInfo: dictionary[Constants.Anisette.Headers.routingInfo]!,
-            deviceID: dictionary[Constants.Anisette.Headers.deviceID]!,
-            serialNumber: dictionary[Constants.Anisette.Headers.serialNumber]!,
-            clientInfo: dictionary[Constants.Anisette.Headers.clientInfo]!,
-            userAgent: dictionary[Constants.Anisette.Headers.userAgent]!,
-            clientTime: dictionary[Constants.Anisette.Headers.clientTime]!,
-            locale: dictionary[Constants.Anisette.Headers.locale]!,
-            timeZone: dictionary[Constants.Anisette.Headers.timeZone]!
+            machineID: dictionary[AnisetteConstants.Headers.machineID]!,
+            oneTimePassword: dictionary[AnisetteConstants.Headers.oneTimePassword]!,
+            localUserID: dictionary[AnisetteConstants.Headers.localUserID]!,
+            routingInfo: dictionary[AnisetteConstants.Headers.routingInfo]!,
+            deviceID: dictionary[AnisetteConstants.Headers.deviceID]!,
+            serialNumber: dictionary[AnisetteConstants.Headers.serialNumber]!,
+            clientInfo: dictionary[AnisetteConstants.Headers.clientInfo]!,
+            userAgent: dictionary[AnisetteConstants.Headers.userAgent]!,
+            clientTime: dictionary[AnisetteConstants.Headers.clientTime]!,
+            locale: dictionary[AnisetteConstants.Headers.locale]!,
+            timeZone: dictionary[AnisetteConstants.Headers.timeZone]!
         )
     }
 
@@ -299,7 +299,7 @@ public final class AnisetteDataManager: @unchecked Sendable {
         var startURL = AnisetteConstants.URLs.startProvisioning
         var finishURL = AnisetteConstants.URLs.finishProvisioning
 
-        var lookupReq = URLRequest(url: Constants.Anisette.URLs.grandSlamLookup)
+        var lookupReq = URLRequest(url: AnisetteConstants.URLs.grandSlamLookup)
         lookupReq.setValue(clientInfo, forHTTPHeaderField: "X-MMe-Client-Info")
         lookupReq.setValue(userAgent, forHTTPHeaderField: "User-Agent")
         if let (lookupData, lookupResp) = try? await URLSession.shared.performRequest(lookupReq),

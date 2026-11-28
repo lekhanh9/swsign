@@ -45,7 +45,7 @@ public enum CryptoUtilities {
         outputLength: Int
     ) -> Data? {
         guard rounds > 0, outputLength > 0 else { return nil }
-        guard let key = try? KDF.PBKDF2.deriveKey(
+        guard let key = try? KDF.Insecure.PBKDF2.deriveKey(
             from: password,
             salt: salt,
             using: .sha256,
@@ -64,7 +64,7 @@ public enum CryptoUtilities {
         outputLength: Int
     ) -> Data? {
         guard rounds > 0, outputLength > 0 else { return nil }
-        guard let key = try? KDF.PBKDF2.deriveKey(
+        guard let key = try? KDF.Insecure.PBKDF2.deriveKey(
             from: password,
             salt: salt,
             using: .insecureSHA1,
