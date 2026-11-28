@@ -160,30 +160,19 @@ public extension DeveloperPortal {
             throw DeveloperPortalError.authenticationHandshakeFailed(cause: "Missing sk/c in SPD")
         }
 
+        let petToken = Self.extractPETToken(from: spdDict)
         let app = customHeaders.grandSlam.authApp
-        guard let checksum = CryptoUtilities.hmacSHA256(key: sessionKey, strings: ["apptokens", dsid, app]) else {
-            throw DeveloperPortalError.authenticationHandshakeFailed(cause: "Failed to compute apptokens checksum")
-        }
 
         // Phase 2 split: com.apple.gs.xcode.auth requires Mac ClientInfo & User-Agent
         let rawTokenAnisette = (try? await anisetteRefresher?()) ?? anisetteData
         let tokenAnisette = (app == Constants.GrandSlam.authApp) ? Self.macClaimedAnisette(from: rawTokenAnisette) : rawTokenAnisette
-        let tokenClientDict = Self.buildClientDictionary(anisetteData: tokenAnisette, service: customHeaders.grandSlam.service)
 
-        let appTokenParams: [String: any Sendable] = [
-            "app": [app],
-            "c": tokenCookie,
-            "checksum": checksum,
-            "cpd": tokenClientDict,
-            "o": "apptokens",
-            "t": idmsToken,
-            "u": dsid
-        ]
-
-        let fetched = try await fetchAuthToken(
+        let fetched = try await requestAppToken(
             app: app,
-            parameters: appTokenParams,
+            dsid: dsid,
+            tokenCookie: tokenCookie,
             sessionKey: sessionKey,
+            idmsToken: idmsToken,
             anisetteData: tokenAnisette,
             xcodeVersion: xcodeVersion,
             context: twoFactorCtx,
@@ -198,10 +187,153 @@ public extension DeveloperPortal {
             machinePassword: machinePassword,
             creationDate: fetched.creationDate,
             expirationDate: fetched.expirationDate,
-            timeToLive: fetched.timeToLive
+            timeToLive: fetched.timeToLive,
+            idmsToken: idmsToken,
+            petToken: petToken,
+            sessionKey: sessionKey,
+            tokenCookie: tokenCookie
         )
         let account = try await fetchAccount(session: apiSession)
         return AuthSession(account: account, session: apiSession)
+    }
+
+    /// Exchanges retained GrandSlam `idmsToken` (or `petToken`) + `sessionKey` (`sk`) +
+    /// `tokenCookie` (`c`) for a fresh `com.apple.gs.xcode.auth` token without repeating SRP or 2FA.
+    func refreshAuthToken(
+        session currentSession: Session,
+        anisetteData: AnisetteData? = nil,
+        verificationHandler: DeveloperPortal.VerificationHandler? = nil
+    ) async throws -> Session {
+        guard let sessionKey = currentSession.sessionKey, !sessionKey.isEmpty,
+              let tokenCookie = currentSession.tokenCookie, !tokenCookie.isEmpty else {
+            throw DeveloperPortalError.authenticationHandshakeFailed(cause: "Session is missing renewal credentials (sk/c)")
+        }
+
+        var candidateTokens: [String] = []
+        if let idms = currentSession.idmsToken, !idms.isEmpty {
+            candidateTokens.append(idms)
+        }
+        if let pet = currentSession.petToken, !pet.isEmpty, !candidateTokens.contains(pet) {
+            candidateTokens.append(pet)
+        }
+        guard !candidateTokens.isEmpty else {
+            throw DeveloperPortalError.authenticationHandshakeFailed(cause: "Session is missing idmsToken/petToken")
+        }
+
+        let app = customHeaders.grandSlam.authApp
+        let baseAnisette = anisetteData ?? currentSession.anisetteData
+        let tokenAnisette = (app == Constants.GrandSlam.authApp) ? Self.macClaimedAnisette(from: baseAnisette) : baseAnisette
+
+        var lastError: Error?
+        for candidateToken in candidateTokens {
+            let ctx = TwoFactorAuthContext(
+                dsid: currentSession.dsid,
+                idmsToken: candidateToken,
+                anisetteData: baseAnisette,
+                xcodeVersion: currentSession.xcodeVersion
+            )
+            do {
+                let fetched = try await requestAppToken(
+                    app: app,
+                    dsid: currentSession.dsid,
+                    tokenCookie: tokenCookie,
+                    sessionKey: sessionKey,
+                    idmsToken: candidateToken,
+                    anisetteData: tokenAnisette,
+                    xcodeVersion: currentSession.xcodeVersion,
+                    context: ctx,
+                    verificationHandler: verificationHandler
+                )
+                return Session(
+                    dsid: currentSession.dsid,
+                    authToken: fetched.token,
+                    anisetteData: tokenAnisette,
+                    xcodeVersion: currentSession.xcodeVersion,
+                    machinePassword: currentSession.machinePassword,
+                    creationDate: fetched.creationDate,
+                    expirationDate: fetched.expirationDate,
+                    timeToLive: fetched.timeToLive,
+                    idmsToken: currentSession.idmsToken,
+                    petToken: currentSession.petToken,
+                    sessionKey: sessionKey,
+                    tokenCookie: tokenCookie
+                )
+            } catch DeveloperPortalError.userCancelled {
+                throw DeveloperPortalError.userCancelled
+            } catch {
+                lastError = error
+            }
+        }
+
+        throw lastError ?? DeveloperPortalError.authenticationHandshakeFailed(cause: "Failed to renew GrandSlam app token")
+    }
+
+    static func isSessionExpiredError(_ error: Error) -> Bool {
+        if case ServerError.underlyingError(let code, let message) = error {
+            if code == 1100 { return true }
+            let lower = message.lowercased()
+            if lower.contains("session has expired") || lower.contains("session expired") {
+                return true
+            }
+        }
+        let nsError = error as NSError
+        if nsError.code == 1100 {
+            return true
+        }
+        let lowerDesc = error.localizedDescription.lowercased()
+        return lowerDesc.contains("session has expired") || lowerDesc.contains("session expired")
+    }
+
+    private func requestAppToken(
+        app: String,
+        dsid: String,
+        tokenCookie: Data,
+        sessionKey: Data,
+        idmsToken: String,
+        anisetteData: AnisetteData,
+        xcodeVersion: String,
+        context: TwoFactorAuthContext,
+        verificationHandler: VerificationHandler?
+    ) async throws -> FetchedAuthToken {
+        guard let checksum = CryptoUtilities.hmacSHA256(key: sessionKey, strings: ["apptokens", dsid, app]) else {
+            throw DeveloperPortalError.authenticationHandshakeFailed(cause: "Failed to compute apptokens checksum")
+        }
+
+        let appTokenParams: [String: any Sendable] = [
+            "app": [app],
+            "c": tokenCookie,
+            "checksum": checksum,
+            "cpd": Self.buildClientDictionary(anisetteData: anisetteData, service: customHeaders.grandSlam.service),
+            "o": "apptokens",
+            "t": idmsToken,
+            "u": dsid
+        ]
+
+        return try await fetchAuthToken(
+            app: app,
+            parameters: appTokenParams,
+            sessionKey: sessionKey,
+            anisetteData: anisetteData,
+            xcodeVersion: xcodeVersion,
+            context: context,
+            verificationHandler: verificationHandler
+        )
+    }
+
+    internal static func extractPETToken(from decryptedDictionary: [String: any Sendable]) -> String? {
+        if let tokenMap = decryptedDictionary["t"] as? [String: any Sendable] {
+            if let petDict = tokenMap["com.apple.gs.idms.pet"] as? [String: any Sendable],
+               let pet = petDict["token"] as? String, !pet.isEmpty {
+                return pet
+            }
+            if let pet = tokenMap["com.apple.gs.idms.pet"] as? String, !pet.isEmpty {
+                return pet
+            }
+        }
+        if let pet = decryptedDictionary["pet"] as? String, !pet.isEmpty {
+            return pet
+        }
+        return nil
     }
 
     // MARK: - ClientInfo & Header Helpers
@@ -435,17 +567,40 @@ public extension DeveloperPortal {
         }
 
         let now = Date()
-        var expirationDate: Date?
-        var ttl: TimeInterval?
-        if let exp = tokens["expiry"] as? Date {
-            expirationDate = exp
-            ttl = exp.timeIntervalSince(now)
-        } else if let seconds = tokens["ttl"] as? Double ?? (tokens["ttl"] as? Int).map(Double.init) {
-            ttl = seconds
-            expirationDate = now.addingTimeInterval(seconds)
-        }
+        let (expirationDate, ttl) = Self.extractTokenExpiry(from: tokens, now: now)
 
         return FetchedAuthToken(token: authToken, creationDate: now, expirationDate: expirationDate, timeToLive: ttl)
+    }
+
+    internal static func extractTokenExpiry(
+        from tokens: [String: any Sendable],
+        now: Date = Date()
+    ) -> (expirationDate: Date?, timeToLive: TimeInterval?) {
+        func numericValue(_ raw: Any?) -> Double? {
+            if let d = raw as? Double { return d }
+            if let i = raw as? Int { return Double(i) }
+            if let n = raw as? NSNumber { return n.doubleValue }
+            if let s = raw as? String, let d = Double(s.trimmingCharacters(in: .whitespacesAndNewlines)) { return d }
+            return nil
+        }
+
+        func dateValue(_ raw: Any?) -> Date? {
+            if let date = raw as? Date { return date }
+            if let str = raw as? String, let parsed = ISO8601DateFormatter().date(from: str) { return parsed }
+            if let num = numericValue(raw), num > 1_000_000_000 {
+                let seconds = num > 1_000_000_000_000 ? (num / 1000.0) : num
+                return Date(timeIntervalSince1970: seconds)
+            }
+            return nil
+        }
+
+        if let parsed = dateValue(tokens["expiry"]) ?? dateValue(tokens["expiry-date"]) {
+            return (parsed, parsed.timeIntervalSince(now))
+        }
+        if let duration = numericValue(tokens["duration"]) ?? numericValue(tokens["ttl"]), duration > 0 {
+            return (now.addingTimeInterval(duration), duration)
+        }
+        return (nil, nil)
     }
 
     private func handle2FARequest(

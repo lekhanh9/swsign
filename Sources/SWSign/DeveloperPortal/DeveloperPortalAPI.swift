@@ -48,6 +48,12 @@ public protocol DeveloperPortalAPI: Sendable {
         anisetteRefresher: (@Sendable () async throws -> AnisetteData)?
     ) async throws -> AuthSession
 
+    func refreshAuthToken(
+        session currentSession: Session,
+        anisetteData: AnisetteData?,
+        verificationHandler: DeveloperPortal.VerificationHandler?
+    ) async throws -> Session
+
     func fetchAccount(session: Session) async throws -> Account
     func fetchTeams(for account: Account, session: Session) async throws -> [Team]
     func fetchCertificates(for team: Team, session: Session) async throws -> [X509Certificate]
@@ -63,6 +69,20 @@ public protocol DeveloperPortalAPI: Sendable {
     func assignAppGroups(_ appGroups: [AppGroup], to appID: AppID, team: Team, session: Session) async throws -> AppID
     func listProvisioningProfiles(includeTeamProfiles: Bool, for team: Team, session: Session) async throws -> [ListedProvisioningProfile]
     func downloadProvisioningProfile(for appID: AppID, isTeamProfile: Bool, subPlatform: String?, deviceType: DeviceType, team: Team, session: Session) async throws -> ProvisioningProfile
+}
+
+public extension DeveloperPortalAPI {
+    func refreshAuthToken(
+        session currentSession: Session,
+        anisetteData: AnisetteData? = nil,
+        verificationHandler: DeveloperPortal.VerificationHandler? = nil
+    ) async throws -> Session {
+        try await refreshAuthToken(
+            session: currentSession,
+            anisetteData: anisetteData,
+            verificationHandler: verificationHandler
+        )
+    }
 }
 
 public final class DeveloperPortal: DeveloperPortalAPI, Sendable {
@@ -150,6 +170,9 @@ public final class DeveloperPortal: DeveloperPortalAPI, Sendable {
             if statusCode == HTTPStatusCodes.noContent || T.self == EmptyResponse.self, let empty = EmptyResponse() as? T {
                 return empty
             }
+            if statusCode == HTTPStatusCodes.unauthorized {
+                throw ServerError.underlyingError(code: 1100, message: HTTPStatusCodes.localizedDescription(for: statusCode))
+            }
             throw ServerError.badServerResponse(reason: "Server returned 0 bytes (HTTP \(statusCode))", jsonPayload: "")
         }
 
@@ -222,6 +245,9 @@ public final class DeveloperPortal: DeveloperPortalAPI, Sendable {
             return empty
         }
         guard !data.isEmpty else {
+            if statusCode == HTTPStatusCodes.unauthorized {
+                throw ServerError.underlyingError(code: 1100, message: HTTPStatusCodes.localizedDescription(for: statusCode))
+            }
             throw ServerError.badServerResponse(reason: "Empty response (HTTP \(statusCode))", jsonPayload: "")
         }
 
