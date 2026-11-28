@@ -55,7 +55,7 @@ public struct BigUInt: Sendable, Equatable, Hashable, Comparable {
             .replacingOccurrences(of: " ", with: "")
             .replacingOccurrences(of: "\n", with: "")
         guard !cleaned.isEmpty else {
-            self.limbs = []
+            self.init(limbs: [])
             return
         }
         let padded = cleaned.count % 2 == 1 ? "0" + cleaned : cleaned
