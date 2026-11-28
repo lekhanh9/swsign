@@ -32,10 +32,6 @@ let package = Package(
             name: "SWSign-Dynamic",
             type: .dynamic,
             targets: ["SWSign"]
-        ),
-        .executable(
-            name: "swsign",
-            targets: ["SWSignCLI"]
         )
     ],
     dependencies: [
@@ -51,14 +47,6 @@ let package = Package(
                 .product(name: "SwiftASN1", package: "swift-asn1")
             ] + anisetteTargetDeps,
             path: "Sources/SWSign"
-        ),
-        .executableTarget(
-            name: "SWSignCLI",
-            dependencies: [
-                "SWSign",
-                .product(name: "Crypto", package: "swift-crypto")
-            ],
-            path: "Sources/SWSignCLI"
         ),
         .testTarget(
             name: "SWSignTests",

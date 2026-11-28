@@ -1,6 +1,6 @@
 # swsign
 
-Pure Swift library and CLI for Apple GrandSlam SRP authentication, Developer Portal APIs, Anisette provisioning, PKCS#12/CSR/CMS handling, and ZIP/IPA archives.
+Pure Swift library for Apple GrandSlam SRP authentication, Developer Portal APIs, Anisette provisioning, PKCS#12/CSR/CMS handling, and ZIP/IPA archives.
 
 ## Layout
 
@@ -8,7 +8,7 @@ Pure Swift library and CLI for Apple GrandSlam SRP authentication, Developer Por
 - `Sources/SWSign/Archive`: CRC-32, RFC 1951 DEFLATE/inflate, ZIP reader/writer, `.ipa` extract and repack.
 - `Sources/SWSign/Anisette`: Remote V3/V1 Anisette client and optional on-device `AnisetteToolkit` integration on Apple platforms.
 - `Sources/SWSign/DeveloperPortal`: Apple GrandSlam authentication (with 2FA) and Developer Services endpoints.
-- `Sources/SWSignCLI`: `swsign` command-line tool.
+- `Sources/SWSign/Models`: Account, team, device, certificate, App ID, App Group, provisioning profile, and session models.
 
 ## Dependencies
 
@@ -35,26 +35,22 @@ swift build
 swift test
 ```
 
-### CLI
+### Examples
 
-```bash
-# Inspect or validate a provisioning profile
-swsign profile dump embedded.mobileprovision
-swsign profile validate embedded.mobileprovision
+```swift
+import SWSign
 
-# Unzip or repack an IPA
-swsign archive unzip app.ipa -o extracted
-swsign archive zip Demo.app -o Demo.ipa
+// Generate CSR and 2048-bit RSA keypair
+let req = try CertificateRequest(machineName: "My Mac")
 
-# CSR & PKCS#12
-swsign csr create -n "My Mac" -oc req.csr -ok private.key
-swsign p12 create -c dev.cer -k private.key -p secret -o dev.p12
-
-# Anisette & Apple Developer Portal
-swsign anisette --server https://ani.sidestore.io --json
-swsign dev login -u user@example.com --server https://ani.sidestore.io
-swsign dev teams
-swsign dev certs
+// Fetch Anisette headers & authenticate via GrandSlam SRP-6a
+let anisette = AnisetteDataManager(mode: .remote(server: URL(string: "https://ani.sidestore.io")!))
+let (data, _) = try await anisette.fetchAnisetteData(identifier: UUID())
+let auth = try await DeveloperPortal.shared.authenticate(
+    appleID: "user@example.com",
+    password: "password",
+    anisetteData: data
+)
 ```
 
 ## License
