@@ -47,17 +47,8 @@ public struct AppBundle: Sendable, Identifiable, Hashable, Equatable {
         return Set(exts)
     }
 
-    public var entitlementsString: String {
-        (try? MachOParser.entitlements(at: fileURL)) ?? ""
-    }
-
     public var entitlements: [String: any Sendable] {
-        guard !entitlementsString.isEmpty,
-              let data = entitlementsString.data(using: .utf8),
-              let plist = try? PropertyListSerialization.propertyList(from: data, options: [], format: nil) as? [String: any Sendable] else {
-            return [:]
-        }
-        return plist
+        provisioningProfile?.entitlements ?? [:]
     }
 
     public init?(fileURL: URL) {

@@ -495,11 +495,32 @@ public enum Archive {
 }
 
 private extension Data {
+    func readUInt16LE(at offset: Int) -> UInt16 {
+        let idx = startIndex + offset
+        return UInt16(self[idx]) | (UInt16(self[idx + 1]) << 8)
+    }
+
+    func readUInt32LE(at offset: Int) -> UInt32 {
+        let idx = startIndex + offset
+        return UInt32(self[idx])
+            | (UInt32(self[idx + 1]) << 8)
+            | (UInt32(self[idx + 2]) << 16)
+            | (UInt32(self[idx + 3]) << 24)
+    }
+
     mutating func writeUInt16LE(_ value: UInt16, at offset: Int) {
         var v = value.littleEndian
         Swift.withUnsafeBytes(of: &v) { buf in
             let idx = startIndex + offset
             replaceSubrange(idx..<(idx + 2), with: buf)
+        }
+    }
+
+    mutating func writeUInt32LE(_ value: UInt32, at offset: Int) {
+        var v = value.littleEndian
+        Swift.withUnsafeBytes(of: &v) { buf in
+            let idx = startIndex + offset
+            replaceSubrange(idx..<(idx + 4), with: buf)
         }
     }
 }

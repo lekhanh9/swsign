@@ -110,12 +110,12 @@ struct CryptoTests {
         #expect(String(decoding: csrReq.csrData, as: UTF8.self).contains("BEGIN CERTIFICATE REQUEST"))
         #expect(String(decoding: csrReq.privateKey, as: UTF8.self).contains("BEGIN PRIVATE KEY"))
 
-        let (certDER, keyDER, identity) = try TestFixtures.generateSelfSignedIdentity(
+        let (certDER, keyDER, certificate, privateKey) = try TestFixtures.generateSelfSignedCertificate(
             commonName: "Apple Development: Dev (ABC123)",
             teamID: "TEAM999999"
         )
-        #expect(identity.certificate.commonName == "Apple Development: Dev (ABC123)")
-        #expect(identity.certificate.teamIdentifier == "TEAM999999")
+        #expect(certificate.commonName == "Apple Development: Dev (ABC123)")
+        #expect(certificate.teamIdentifier == "TEAM999999")
 
         // Password-protected PKCS#12 round-trip
         let p12Encrypted = try PKCS12Builder.build(certificateDER: certDER, privateKeyDER: keyDER, password: "secret")
@@ -137,8 +137,8 @@ struct CryptoTests {
             primaryCodeDirectoryDER: fakeCD,
             cdHash20List: [Data(cdHash.prefix(20))],
             cdHash256List: [cdHash],
-            leafCertificate: identity.certificate,
-            privateKey: identity.privateKey
+            leafCertificate: certificate,
+            privateKey: privateKey
         )
         #expect(CMSBuilder.verifyCodeSignatureCMS(cms, primaryCodeDirectoryDER: fakeCD))
         #expect(!CMSBuilder.verifyCodeSignatureCMS(cms, primaryCodeDirectoryDER: Data("tampered".utf8)))
