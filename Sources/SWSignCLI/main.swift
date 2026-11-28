@@ -81,6 +81,6 @@ func runCLI() async throws {
 do {
     try await runCLI()
 } catch {
-    fputs("Error: \(error.localizedDescription)\n", stderr)
+    FileHandle.standardError.write(Data("Error: \(error.localizedDescription)\n".utf8))
     exit(1)
 }

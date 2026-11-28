@@ -25,7 +25,7 @@ enum CLIError: Error, LocalizedError {
 enum Commands {
     static func readPassword(prompt: String) -> String {
         print(prompt, terminator: "")
-        fflush(stdout)
+        fflush(nil)
         return readLine() ?? ""
     }
 
