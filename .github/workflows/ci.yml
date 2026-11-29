@@ -2,9 +2,9 @@ name: CI
 
 on:
   push:
-    branches: [main]
+    branches: [main, sidestore-compat]
   pull_request:
-    branches: [main]
+    branches: [main, sidestore-compat]
 
 jobs:
   macos:
@@ -35,6 +35,6 @@ jobs:
       - name: Build iOS target
         run: |
           xcodebuild build \
-            -scheme SWSign \
+            -scheme SideSign \
             -destination 'generic/platform=iOS' \
             CODE_SIGNING_ALLOWED=NO
