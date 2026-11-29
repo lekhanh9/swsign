@@ -1,7 +1,6 @@
 import Foundation
 import Crypto
 import CryptoExtras
-import CodeSignKit
 @testable import SWSign
 
 enum TestFixtures {
@@ -70,17 +69,17 @@ enum TestFixtures {
         var data = Data(count: textSize + linkeditSize)
 
         // Mach header (32 bytes)
-        writeU32LE(&data, CodeSigningConstants.MH_MAGIC_64, at: 0)
+        writeU32LE(&data, 0xFEED_FACF, at: 0) // MH_MAGIC_64
         writeU32LE(&data, 0x0100_000C, at: 4) // CPU_TYPE_ARM64
         writeU32LE(&data, 0, at: 8)
-        writeU32LE(&data, CodeSigningConstants.MH_EXECUTE, at: 12)
+        writeU32LE(&data, 0x0000_0002, at: 12) // MH_EXECUTE
         writeU32LE(&data, 2, at: 16)   // ncmds
         writeU32LE(&data, 144, at: 20) // sizeofcmds
         writeU32LE(&data, 0x0020_0085, at: 24)
         writeU32LE(&data, 0, at: 28)
 
         func writeSeg64(at off: Int, name: String, vmaddr: UInt64, vmsize: UInt64, fileoff: UInt64, filesize: UInt64, maxprot: UInt32, initprot: UInt32) {
-            writeU32LE(&data, CodeSigningConstants.LC_SEGMENT_64, at: off)
+            writeU32LE(&data, 0x0000_0019, at: off) // LC_SEGMENT_64
             writeU32LE(&data, 72, at: off + 4)
             let nameBytes = Array(name.utf8.prefix(16))
             data.replaceSubrange((off + 8)..<(off + 8 + nameBytes.count), with: nameBytes)
