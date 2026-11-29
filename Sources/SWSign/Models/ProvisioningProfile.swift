@@ -107,6 +107,10 @@ public struct ProvisioningProfile: Sendable, Codable, Equatable, Hashable, Ident
         try self.init(data: try Data(contentsOf: fileURL))
     }
 
+    public init(url: URL) throws {
+        try self.init(fileURL: url)
+    }
+
     private static func require<T>(_ key: String, from dict: [String: any Sendable]) throws -> T {
         guard let raw = dict[key], let val = raw as? T else {
             throw DecodingError.dataCorrupted(

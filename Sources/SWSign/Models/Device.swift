@@ -97,3 +97,65 @@ public struct Device: Sendable, Codable, Equatable, Hashable, Identifiable {
         try container.encodeIfPresent(osVersion, forKey: .osVersion)
     }
 }
+
+
+#if canImport(Darwin)
+extension OperatingSystemVersion: @retroactive Equatable, @retroactive Hashable, @retroactive Codable, @retroactive Comparable, @retroactive LosslessStringConvertible, @retroactive CustomStringConvertible {
+    public static func == (lhs: OperatingSystemVersion, rhs: OperatingSystemVersion) -> Bool {
+        lhs.majorVersion == rhs.majorVersion &&
+        lhs.minorVersion == rhs.minorVersion &&
+        lhs.patchVersion == rhs.patchVersion
+    }
+
+    public static func < (lhs: OperatingSystemVersion, rhs: OperatingSystemVersion) -> Bool {
+        if lhs.majorVersion != rhs.majorVersion {
+            return lhs.majorVersion < rhs.majorVersion
+        }
+        if lhs.minorVersion != rhs.minorVersion {
+            return lhs.minorVersion < rhs.minorVersion
+        }
+        return lhs.patchVersion < rhs.patchVersion
+    }
+
+    public func hash(into hasher: inout Hasher) {
+        hasher.combine(majorVersion)
+        hasher.combine(minorVersion)
+        hasher.combine(patchVersion)
+    }
+
+    public init?(_ description: String) {
+        self.init(string: description)
+    }
+
+    public init?(string: String) {
+        let parts = string.split(separator: ".").compactMap { Int($0) }
+        guard !parts.isEmpty else { return nil }
+        self.init(
+            majorVersion: parts.indices.contains(0) ? parts[0] : 0,
+            minorVersion: parts.indices.contains(1) ? parts[1] : 0,
+            patchVersion: parts.indices.contains(2) ? parts[2] : 0
+        )
+    }
+
+    public var description: String {
+        "\(majorVersion).\(minorVersion).\(patchVersion)"
+    }
+
+    public init(from decoder: Decoder) throws {
+        let container = try decoder.singleValueContainer()
+        let str = try container.decode(String.self)
+        let parts = str.split(separator: ".").compactMap { Int($0) }
+        self.init(
+            majorVersion: parts.indices.contains(0) ? parts[0] : 0,
+            minorVersion: parts.indices.contains(1) ? parts[1] : 0,
+            patchVersion: parts.indices.contains(2) ? parts[2] : 0
+        )
+    }
+
+    public func encode(to encoder: Encoder) throws {
+        var container = encoder.singleValueContainer()
+        let str = "\(majorVersion).\(minorVersion).\(patchVersion)"
+        try container.encode(str)
+    }
+}
+#endif

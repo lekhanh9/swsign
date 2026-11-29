@@ -96,6 +96,28 @@ public enum Constants {
     public enum Anisette {
         public static let defaultClientInfo = AnisetteConstants.defaultClientInfo
         public static let defaultUserAgent = AnisetteConstants.defaultUserAgent
+
+        public enum URLs {
+            public static let grandSlamLookup = AnisetteConstants.URLs.grandSlamLookup
+        }
+
+        public enum Headers {
+            public static let machineID = AnisetteConstants.Headers.machineID
+            public static let oneTimePassword = AnisetteConstants.Headers.oneTimePassword
+            public static let localUserID = AnisetteConstants.Headers.localUserID
+            public static let routingInfo = AnisetteConstants.Headers.routingInfo
+            public static let deviceID = AnisetteConstants.Headers.deviceID
+            public static let serialNumber = AnisetteConstants.Headers.serialNumber
+            public static let clientInfo = AnisetteConstants.Headers.clientInfo
+            public static let userAgent = AnisetteConstants.Headers.userAgent
+            public static let clientTime = AnisetteConstants.Headers.clientTime
+            public static let locale = AnisetteConstants.Headers.locale
+            public static let timeZone = AnisetteConstants.Headers.timeZone
+        }
+
+        public enum Libraries {
+            public static let requiredNames = AnisetteConstants.Libraries.requiredNames
+        }
         public static let defaultBaseDirName = ".swsign"
         public static let localLibsSubdirectory = "local-libs"
         public static let remoteLibsSubdirectory = "remote-libs"

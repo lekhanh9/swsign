@@ -101,4 +101,91 @@ public struct InfoPlistParser: Sendable {
     public func write(to url: URL) throws {
         try toXMLData().write(to: url, options: .atomic)
     }
+
+    public init(dictionary: [String: Any]) {
+        if let data = try? PropertyListSerialization.data(fromPropertyList: dictionary, format: .xml, options: 0),
+           let plist = try? PropertyListSerialization.propertyList(from: data, options: [], format: nil) as? [String: any Sendable] {
+            self.rawDictionary = plist
+        } else {
+            self.rawDictionary = [:]
+        }
+    }
+
+    public var displayVersion: String {
+        let short = shortVersionString
+        let build = buildVersion
+        if let short, let build {
+            return "\(short) (\(build))"
+        }
+        return short ?? build ?? "N/A"
+    }
+
+    public var isFileSharingEnabled: Bool {
+        rawDictionary["UIFileSharingEnabled"] as? Bool ?? false
+    }
+
+    public var supportsOpeningDocumentsInPlace: Bool {
+        rawDictionary["LSSupportsOpeningDocumentsInPlace"] as? Bool ?? false
+    }
+
+    public var backgroundModes: [String] {
+        rawDictionary["UIBackgroundModes"] as? [String] ?? []
+    }
+
+    public var customURLSchemes: [String] {
+        guard let urlTypes = rawDictionary["CFBundleURLTypes"] as? [[String: any Sendable]] else { return [] }
+        return urlTypes.flatMap { ($0["CFBundleURLSchemes"] as? [String]) ?? [] }
+    }
+
+    public var queriedURLSchemes: [String] {
+        rawDictionary["LSApplicationQueriesSchemes"] as? [String] ?? []
+    }
+
+    public var privacyPermissions: [String: String] {
+        var dict = [String: String]()
+        for (key, val) in rawDictionary where key.hasPrefix("NS") && key.hasSuffix("UsageDescription") {
+            if let str = val as? String { dict[key] = str }
+        }
+        return dict
+    }
+
+    public mutating func merge(_ dictionary: [String: any Sendable], deep: Bool = true) {
+        rawDictionary = deep
+            ? Self.deepMerge(target: rawDictionary, source: dictionary)
+            : Self.shallowMerge(target: rawDictionary, source: dictionary)
+    }
+
+    public static func deepMerge(target: [String: any Sendable], source: [String: any Sendable]) -> [String: any Sendable] {
+        var result = target
+        for (key, sourceValue) in source {
+            if let targetDict = result[key] as? [String: any Sendable],
+               let sourceDict = sourceValue as? [String: any Sendable] {
+                result[key] = deepMerge(target: targetDict, source: sourceDict)
+            } else {
+                result[key] = sourceValue
+            }
+        }
+        return result
+    }
+
+    public static func shallowMerge(target: [String: any Sendable], source: [String: any Sendable]) -> [String: any Sendable] {
+        var result = target
+        for (key, value) in source {
+            result[key] = value
+        }
+        return result
+    }
+
+    public func toJSONData() throws -> Data {
+        try JSONSerialization.data(withJSONObject: rawDictionary, options: [.prettyPrinted, .sortedKeys])
+    }
+
+    public static func sanitizeBundleID(_ raw: String) -> String {
+        let allowed = CharacterSet.alphanumerics.union(CharacterSet(charactersIn: ".-"))
+        var sanitized = raw.unicodeScalars.filter { allowed.contains($0) }.map(String.init).joined()
+        while sanitized.contains("..") {
+            sanitized = sanitized.replacingOccurrences(of: "..", with: ".")
+        }
+        return sanitized.trimmingCharacters(in: CharacterSet(charactersIn: ".-"))
+    }
 }

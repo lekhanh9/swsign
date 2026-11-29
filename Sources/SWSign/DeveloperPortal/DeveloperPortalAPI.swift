@@ -30,6 +30,32 @@ public enum TwoFactorRequest: Sendable, Equatable {
         case .voice: return .voice
         }
     }
+
+    public var mode: TwoFactorDeliveryMode? {
+        switch self {
+        case .selectDeliveryMethod(let preferredMode, _):
+            return preferredMode
+        case .trustedDevice:
+            return .trustedDevice
+        case .sms:
+            return .sms
+        case .voice:
+            return .voice
+        }
+    }
+
+    public var error: String? {
+        switch self {
+        case .selectDeliveryMethod:
+            return nil
+        case .trustedDevice(let error):
+            return error
+        case .sms(_, _, let error):
+            return error
+        case .voice(_, _, let error):
+            return error
+        }
+    }
 }
 
 public enum TwoFactorResponse: Sendable {

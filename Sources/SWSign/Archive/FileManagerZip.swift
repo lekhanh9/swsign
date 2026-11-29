@@ -150,4 +150,8 @@ public extension FileManager {
 
         try writer.close()
     }
+
+    public func unzipAppBundle(at ipaURL: URL, toDirectory directoryURL: URL) throws -> URL {
+        try unzipAppBundle(at: ipaURL, to: directoryURL)
+    }
 }

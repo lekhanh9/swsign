@@ -69,6 +69,12 @@ public struct AnisetteRequestHeaders: Sendable, Codable, Equatable, Hashable {
         self.locale = locale
         self.timeZone = timeZone
     }
+
+    public func with(_ configure: (inout AnisetteRequestHeaders) -> Void) -> AnisetteRequestHeaders {
+        var copy = self
+        configure(&copy)
+        return copy
+    }
 }
 
 public enum AnisetteHeadersDTO {

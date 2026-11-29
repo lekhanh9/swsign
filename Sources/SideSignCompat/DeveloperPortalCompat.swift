@@ -125,6 +125,50 @@ public extension DeveloperPortal {
         return profile
     }
 
+    func createProvisioningProfile(
+        name: String,
+        appID: AppID,
+        certificateIDs: [String],
+        deviceIDs: [String],
+        type: ProfileType,
+        team: Team,
+        session: Session
+    ) async throws -> ProvisioningProfile {
+        try await createProvisioningProfile(
+            name: name,
+            appID: appID,
+            certificateIDs: certificateIDs,
+            deviceIDs: deviceIDs,
+            subPlatform: type.subPlatformParameter,
+            distributionType: type.distributionTypeParameter,
+            team: team,
+            session: session
+        )
+    }
+
+    func updateProvisioningProfile(
+        profileID: String,
+        name: String,
+        appIDId: String,
+        certificateIDs: [String],
+        deviceIDs: [String],
+        type: ProfileType,
+        team: Team,
+        session: Session
+    ) async throws -> ProvisioningProfile {
+        try await updateProvisioningProfile(
+            profileID: profileID,
+            name: name,
+            appIDId: appIDId,
+            certificateIDs: certificateIDs,
+            deviceIDs: deviceIDs,
+            subPlatform: type.subPlatformParameter,
+            distributionType: type.distributionTypeParameter,
+            team: team,
+            session: session
+        )
+    }
+
     func downloadProvisioningProfile(for appID: AppID, isTeamProfile: Bool = true, type: ProfileType, team: Team, session: Session) async throws -> ProvisioningProfile {
         try await downloadProvisioningProfile(
             for: appID,
