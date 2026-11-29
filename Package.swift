@@ -32,6 +32,16 @@ let package = Package(
             name: "SWSign-Dynamic",
             type: .dynamic,
             targets: ["SWSign"]
+        ),
+        .library(
+            name: "SideSign",
+            type: .static,
+            targets: ["SideSign"]
+        ),
+        .library(
+            name: "SideSign-Dynamic",
+            type: .dynamic,
+            targets: ["SideSign"]
         )
     ],
     dependencies: [
@@ -49,6 +59,15 @@ let package = Package(
                 "CodeSignKit"
             ] + anisetteTargetDeps,
             path: "Sources/SWSign"
+        ),
+        .target(
+            name: "SideSign",
+            dependencies: [
+                "SWSign",
+                "CodeSignKit",
+                .product(name: "Crypto", package: "swift-crypto")
+            ] + anisetteTargetDeps,
+            path: "Sources/SideSignCompat"
         ),
         .testTarget(
             name: "SWSignTests",

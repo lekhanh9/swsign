@@ -18,6 +18,15 @@ public struct CertificateType: RawRepresentable, Sendable, Codable, Equatable, H
     public static let developerIDInstaller = CertificateType(rawValue: "developer-id-installer")
     public static let developerID = CertificateType(rawValue: "developer-id")
 
+    public static var freeAccountCases: [CertificateType] { allCases.filter { $0.isFreeAccountSupported } }
+    public static var paidOnlyCases: [CertificateType] { allCases.filter { $0.isPaidOnly } }
+    public var submitEndpointAction: String {
+        switch self.category {
+        case .development: return "ios/submitDevelopmentCSR.action"
+        case .distribution: return "ios/submitDistributionCSR.action"
+        }
+    }
+
     public static let allCases: [CertificateType] = [
         .development, .distribution, .iosDevelopment, .iosDistribution,
         .macDevelopment, .macAppStore, .macInstaller, .developerIDInstaller, .developerID
@@ -127,4 +136,56 @@ public struct ProfileType: RawRepresentable, Sendable, Codable, Equatable, Hasha
     }
 
     public var description: String { rawValue }
+}
+
+
+public enum ProfileManagementStyle: String, Sendable, Codable, CaseIterable {
+    case manual
+    case xcodeManaged
+
+    public init?(argument: String) {
+        switch argument.lowercased() {
+        case "manual": self = .manual
+        case "xcode", "xcodemanaged", "xcode-managed": self = .xcodeManaged
+        default: return nil
+        }
+    }
+}
+
+public extension ProfileType {
+    enum Category: String, Sendable, Codable {
+        case development
+        case distribution
+    }
+
+    typealias ManagementStyle = ProfileManagementStyle
+
+    static var freeAccountCases: [ProfileType] { allCases.filter { $0.isFreeAccountSupported } }
+    static var paidOnlyCases: [ProfileType] { allCases.filter { $0.isPaidOnly } }
+
+    var isFreeAccountSupported: Bool {
+        switch self {
+        case .iOS, .tvOS, .macOS, .visionOS: return true
+        default: return false
+        }
+    }
+
+    var isPaidOnly: Bool { !isFreeAccountSupported }
+
+    var category: Category {
+        switch self {
+        case .iOS, .tvOS, .macOS, .visionOS, .driverKit: return .development
+        default: return .distribution
+        }
+    }
+
+    var acceptedDeviceTypes: DeviceType {
+        switch self {
+        case .iOS, .adHoc: return [.iPhone, .iPad]
+        case .tvOS, .tvOSAdHoc: return [.appleTV]
+        case .macOS, .driverKit: return [.mac]
+        case .visionOS: return [.visionPro]
+        default: return .none
+        }
+    }
 }

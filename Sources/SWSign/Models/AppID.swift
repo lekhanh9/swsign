@@ -25,6 +25,17 @@ public struct AppID: Sendable, Codable, Identifiable {
         self.entitlements = entitlements
     }
 
+    public func copy() -> AppID {
+        AppID(
+            identifier: identifier,
+            name: name,
+            bundleIdentifier: bundleIdentifier,
+            expirationDate: expirationDate,
+            features: features,
+            entitlements: entitlements
+        )
+    }
+
     enum CodingKeys: String, CodingKey {
         case name
         case identifier = "appIdId"

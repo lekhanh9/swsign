@@ -16,6 +16,12 @@ public enum AnisetteError: LocalizedError, Sendable {
     case badServerResponse(statusCode: Int, payload: String)
     case invalidURL
     case outdatedV1Server(server: URL, reason: String? = nil)
+    case noServersConfigured
+    case allServersFailed
+    case serverListFetchFailed(String)
+    case downloadFailed(String)
+    case missingODAEntry
+    case missingRequiredLibs([String])
 
     public var errorDescription: String? {
         switch self {
@@ -26,6 +32,18 @@ public enum AnisetteError: LocalizedError, Sendable {
         case .invalidURL: return "Invalid Anisette endpoint URL."
         case .outdatedV1Server(let url, let reason):
             return "V1 Anisette mode on '\(url.absoluteString)'\(reason.map { " (\($0))" } ?? "")."
+        case .noServersConfigured:
+            return "No working anisette servers configured."
+        case .allServersFailed:
+            return "All configured Anisette servers failed."
+        case .serverListFetchFailed(let reason):
+            return "Failed to fetch Anisette server list: \(reason)"
+        case .downloadFailed(let reason):
+            return "Failed to download On-Device Anisette package: \(reason)"
+        case .missingODAEntry:
+            return "No 'oda' configuration found in Anisette servers JSON."
+        case .missingRequiredLibs(let names):
+            return "Required CoreADI binaries (\(names.joined(separator: ", "))) were not found."
         }
     }
 }
@@ -67,6 +85,28 @@ public final class AnisetteDataManager: @unchecked Sendable {
 
     public var localLibsDir: URL {
         baseAnisetteDirectory.appendingPathComponent(Constants.Anisette.localLibsSubdirectory, isDirectory: true)
+    }
+
+    public var remoteLibsDir: URL {
+        baseAnisetteDirectory.appendingPathComponent(Constants.Anisette.remoteLibsSubdirectory, isDirectory: true)
+    }
+
+    public var libsDir: URL {
+        Self.validateLibrariesExist(at: localLibsDir) ? localLibsDir : remoteLibsDir
+    }
+
+    public func setMode(_ mode: AnisetteMode) {
+        self.activeMode = mode
+    }
+
+    public func isReady() -> Bool {
+        Self.validateLibrariesExist(at: libsDir)
+    }
+
+    public static func validateLibrariesExist(at directory: URL) -> Bool {
+        AnisetteConstants.Libraries.requiredNames.allSatisfy {
+            FileManager.default.fileExists(atPath: directory.appendingPathComponent($0).path)
+        }
     }
 
     public var provisioningDir: URL {

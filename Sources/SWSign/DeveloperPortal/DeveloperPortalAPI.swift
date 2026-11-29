@@ -21,6 +21,15 @@ public enum TwoFactorRequest: Sendable, Equatable {
     case trustedDevice(error: String? = nil)
     case sms(phoneNumbers: [TrustedPhoneNumber], activeID: String, error: String? = nil)
     case voice(phoneNumbers: [TrustedPhoneNumber], activeID: String, error: String? = nil)
+
+    public var deliveryMode: TwoFactorDeliveryMode? {
+        switch self {
+        case .selectDeliveryMethod: return nil
+        case .trustedDevice: return .trustedDevice
+        case .sms: return .sms
+        case .voice: return .voice
+        }
+    }
 }
 
 public enum TwoFactorResponse: Sendable {
@@ -103,7 +112,7 @@ public final class DeveloperPortal: DeveloperPortalAPI, Sendable {
     public let baseURL = Constants.URLs.developerServicesBase
     public let servicesBaseURL = Constants.URLs.developerServicesV1Base
     public let portalServicesBaseURL = Constants.URLs.developerPortalV1Base
-    let session: URLSession
+    public let session: URLSession
 
     public init(session: URLSession = .shared, customHeaders: SWSignHeaders = SWSignHeaders()) {
         self.session = session
@@ -118,7 +127,7 @@ public final class DeveloperPortal: DeveloperPortalAPI, Sendable {
         return developer.toAccount()
     }
 
-    func sendRequest<T: Decodable>(
+    public func sendRequest<T: Decodable>(
         url requestURL: URL,
         additionalParameters: [String: any Sendable]? = nil,
         session apiSession: Session,
@@ -194,7 +203,7 @@ public final class DeveloperPortal: DeveloperPortalAPI, Sendable {
         return try JSONDecoder().decode(T.self, from: data)
     }
 
-    func sendServicesRequest<T: Decodable>(
+    public func sendServicesRequest<T: Decodable>(
         _ originalRequest: URLRequest,
         additionalParameters: [String: String]? = nil,
         session apiSession: Session,

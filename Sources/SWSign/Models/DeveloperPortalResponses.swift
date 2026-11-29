@@ -1,6 +1,6 @@
 import Foundation
 
-struct EmptyResponse: Decodable, Sendable {
+public struct EmptyResponse: Decodable, Sendable {
     init() {}
 }
 
@@ -39,7 +39,7 @@ struct DeveloperPortalStatusResponse: Decodable, Sendable {
     }
 }
 
-struct ViewDeveloperResponse: Decodable, Sendable {
+public struct ViewDeveloperResponse: Decodable, Sendable {
     let resultCode: Int?
     let developer: DeveloperDetails?
 }
@@ -49,14 +49,14 @@ struct ListTeamsResponse: Decodable, Sendable {
     let teams: [Team]?
 }
 
-struct ListDevicesResponse: Decodable, Sendable {
+public struct ListDevicesResponse: Decodable, Sendable {
     let resultCode: Int?
     let devices: [Device]?
 }
 
-struct DeviceResponse: Decodable, Sendable {
+public struct DeviceResponse: Decodable, Sendable {
     let resultCode: Int?
-    let device: Device?
+    public let device: Device?
 }
 
 struct X509CertificateDetails: Decodable, Sendable {
@@ -99,7 +99,7 @@ struct X509CertificateDetails: Decodable, Sendable {
     }
 }
 
-struct CertificatesResponseDeveloperServices2: Decodable, Sendable {
+public struct CertificatesResponseDeveloperServices2: Decodable, Sendable {
     struct Item: Decodable, Sendable {
         let id: String
         let type: String
@@ -143,7 +143,7 @@ struct CertificatesResponseDeveloperServices2: Decodable, Sendable {
     let data: [Item]?
 }
 
-struct CertificatesResponseDeveloperPortal: Decodable, Sendable {
+public struct CertificatesResponseDeveloperPortal: Decodable, Sendable {
     struct Item: Decodable, Sendable {
         let id: String
         let type: String
@@ -206,29 +206,29 @@ struct CertificatesResponseDeveloperPortal: Decodable, Sendable {
     let data: [Item]?
 }
 
-struct AddCertificateResponse: Decodable, Sendable {
+public struct AddCertificateResponse: Decodable, Sendable {
     let resultCode: Int?
     let certRequest: X509CertificateDetails?
 }
 
-struct ListAppIDsResponse: Decodable, Sendable {
+public struct ListAppIDsResponse: Decodable, Sendable {
     let resultCode: Int?
     let appIds: [AppID]?
 }
 
-struct AppIDResponse: Decodable, Sendable {
+public struct AppIDResponse: Decodable, Sendable {
     let resultCode: Int?
-    let appId: AppID?
+    public let appId: AppID?
 }
 
-struct ListAppGroupsResponse: Decodable, Sendable {
+public struct ListAppGroupsResponse: Decodable, Sendable {
     let resultCode: Int?
     let applicationGroupList: [AppGroup]?
 }
 
-struct AppGroupResponse: Decodable, Sendable {
+public struct AppGroupResponse: Decodable, Sendable {
     let resultCode: Int?
-    let applicationGroup: AppGroup?
+    public let applicationGroup: AppGroup?
 }
 
 public struct AppIDPayload: Sendable, Codable, Equatable, Hashable {
