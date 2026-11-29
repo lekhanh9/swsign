@@ -1,6 +1,7 @@
 import Foundation
 import Crypto
 import CryptoExtras
+import CodeSignKit
 @testable import SWSign
 
 enum TestFixtures {
@@ -51,5 +52,52 @@ enum TestFixtures {
             throw CertificateError.invalidData(cause: "Failed to parse generated self-signed X.509 cert")
         }
         return (certDER, privateKey.pkcs8DERRepresentation, x509, privateKey)
+    }
+
+    static func makeMinimalARM64MachO(pageCount: Int = 2) -> Data {
+        func writeU32LE(_ buf: inout Data, _ val: UInt32, at off: Int) {
+            var v = val.littleEndian
+            withUnsafeBytes(of: &v) { buf.replaceSubrange(off..<(off + 4), with: $0) }
+        }
+        func writeU64LE(_ buf: inout Data, _ val: UInt64, at off: Int) {
+            var v = val.littleEndian
+            withUnsafeBytes(of: &v) { buf.replaceSubrange(off..<(off + 8), with: $0) }
+        }
+
+        let pageSize = 0x4000
+        let textSize = pageSize
+        let linkeditSize = (pageCount - 1) * pageSize
+        var data = Data(count: textSize + linkeditSize)
+
+        // Mach header (32 bytes)
+        writeU32LE(&data, CodeSigningConstants.MH_MAGIC_64, at: 0)
+        writeU32LE(&data, 0x0100_000C, at: 4) // CPU_TYPE_ARM64
+        writeU32LE(&data, 0, at: 8)
+        writeU32LE(&data, CodeSigningConstants.MH_EXECUTE, at: 12)
+        writeU32LE(&data, 2, at: 16)   // ncmds
+        writeU32LE(&data, 144, at: 20) // sizeofcmds
+        writeU32LE(&data, 0x0020_0085, at: 24)
+        writeU32LE(&data, 0, at: 28)
+
+        func writeSeg64(at off: Int, name: String, vmaddr: UInt64, vmsize: UInt64, fileoff: UInt64, filesize: UInt64, maxprot: UInt32, initprot: UInt32) {
+            writeU32LE(&data, CodeSigningConstants.LC_SEGMENT_64, at: off)
+            writeU32LE(&data, 72, at: off + 4)
+            let nameBytes = Array(name.utf8.prefix(16))
+            data.replaceSubrange((off + 8)..<(off + 8 + nameBytes.count), with: nameBytes)
+            writeU64LE(&data, vmaddr, at: off + 24)
+            writeU64LE(&data, vmsize, at: off + 32)
+            writeU64LE(&data, fileoff, at: off + 40)
+            writeU64LE(&data, filesize, at: off + 48)
+            writeU32LE(&data, maxprot, at: off + 56)
+            writeU32LE(&data, initprot, at: off + 60)
+            writeU32LE(&data, 0, at: off + 64)
+            writeU32LE(&data, 0, at: off + 68)
+        }
+
+        writeSeg64(at: 32, name: "__TEXT", vmaddr: 0x1_0000_0000, vmsize: UInt64(textSize), fileoff: 0, filesize: UInt64(textSize), maxprot: 5, initprot: 5)
+        writeSeg64(at: 104, name: "__LINKEDIT", vmaddr: 0x1_0000_0000 + UInt64(textSize), vmsize: UInt64(linkeditSize), fileoff: UInt64(textSize), filesize: UInt64(linkeditSize), maxprot: 1, initprot: 1)
+
+        writeU32LE(&data, 0xD65F_03C0, at: 0x1000) // ARM64 ret
+        return data
     }
 }

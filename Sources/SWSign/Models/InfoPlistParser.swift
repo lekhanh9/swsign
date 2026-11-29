@@ -55,6 +55,21 @@ public struct InfoPlistParser: Sendable {
         OSVersion(string: minimumOSVersion ?? "1.0") ?? OSVersion(majorVersion: 1)
     }
 
+    public var primaryIconName: String? {
+        if let icons = rawDictionary["CFBundleIcons"] as? [String: any Sendable],
+           let primary = icons["CFBundlePrimaryIcon"] {
+            if let iconStr = primary as? String {
+                return iconStr
+            } else if let dict = primary as? [String: any Sendable] {
+                let files = dict["CFBundleIconFiles"] ?? rawDictionary["CFBundleIconFiles"]
+                if let files = files as? [String] {
+                    return files.last
+                }
+            }
+        }
+        return rawDictionary["CFBundleIconFile"] as? String
+    }
+
     public var supportedDeviceTypes: DeviceType {
         func mapFamily(_ value: Int) -> DeviceType {
             switch value {

@@ -1,4 +1,5 @@
 import Foundation
+import CodeSignKit
 
 public struct AppBundle: Sendable, Identifiable, Hashable, Equatable {
     public var id: String { bundleIdentifier }
@@ -10,8 +11,15 @@ public struct AppBundle: Sendable, Identifiable, Hashable, Equatable {
     public let minimumiOSVersion: OSVersion
     public let supportedDeviceTypes: DeviceType
     public let fileURL: URL
+    public let iconName: String?
     public let provisioningProfile: ProvisioningProfile?
     public let infoPlist: [String: any Sendable]
+
+    public var hasPrivateEntitlements: Bool = false
+
+    public var profileEntitlements: [String: any Sendable]? {
+        provisioningProfile?.entitlements
+    }
 
     public var isExtension: Bool {
         fileURL.pathExtension.lowercased() == "appex"
@@ -47,8 +55,29 @@ public struct AppBundle: Sendable, Identifiable, Hashable, Equatable {
         return Set(exts)
     }
 
+    public var entitlementsString: String {
+        (try? MachOParser.entitlements(at: fileURL)) ?? ""
+    }
+
     public var entitlements: [String: any Sendable] {
-        provisioningProfile?.entitlements ?? [:]
+        let xml = entitlementsString
+        if !xml.isEmpty,
+           let data = xml.data(using: .utf8),
+           let plist = try? PropertyListSerialization.propertyList(from: data, options: [], format: nil) as? [String: any Sendable] {
+            return plist
+        }
+        return provisioningProfile?.entitlements ?? [:]
+    }
+
+    public var iconURL: URL? {
+        guard let iconName else { return nil }
+        let candidates = [
+            fileURL.appendingPathComponent("\(iconName)@3x.png"),
+            fileURL.appendingPathComponent("\(iconName)@2x.png"),
+            fileURL.appendingPathComponent("\(iconName).png"),
+            fileURL.appendingPathComponent(iconName)
+        ]
+        return candidates.first { FileManager.default.fileExists(atPath: $0.path) }
     }
 
     public init?(fileURL: URL) {
@@ -69,6 +98,7 @@ public struct AppBundle: Sendable, Identifiable, Hashable, Equatable {
         self.buildVersion = parser.buildVersion ?? "1"
         self.minimumiOSVersion = parser.operatingSystemVersion
         self.supportedDeviceTypes = parser.supportedDeviceTypes
+        self.iconName = parser.primaryIconName
         self.provisioningProfile = try? ProvisioningProfile(fileURL: profileURL)
         self.infoPlist = parser.rawDictionary
     }
