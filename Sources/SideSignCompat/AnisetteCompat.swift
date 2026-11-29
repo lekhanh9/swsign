@@ -23,10 +23,10 @@ public struct ODAInfo: Codable, Equatable, Sendable {
         self.sha256 = (try? container.decodeIfPresent(String.self, forKey: .sha256))
             ?? (try? container.decodeIfPresent(String.self, forKey: .sha))
             ?? (try? container.decodeIfPresent(String.self, forKey: .s))
-        let lVal = (try? container.decodeIfPresent(String.self, forKey: .l))
-            ?? (try? container.decodeIfPresent(String.self, forKey: .libraries))
-            ?? (try? container.decodeIfPresent(String.self, forKey: .payload))
-            ?? (try? container.decodeIfPresent(String.self, forKey: .data))
+        var lVal: String? = try? container.decodeIfPresent(String.self, forKey: .l)
+        if lVal == nil { lVal = try? container.decodeIfPresent(String.self, forKey: .libraries) }
+        if lVal == nil { lVal = try? container.decodeIfPresent(String.self, forKey: .payload) }
+        if lVal == nil { lVal = try? container.decodeIfPresent(String.self, forKey: .data) }
         let urlVal = try? container.decodeIfPresent(String.self, forKey: .url)
         if let raw = lVal ?? urlVal {
             if raw.hasPrefix("http://") || raw.hasPrefix("https://") {
@@ -137,11 +137,11 @@ public extension AnisetteDataManager {
         return false
     }
 
-    static func validateAndCreateAnisetteData(from headers: AnisetteRequestHeaders) throws -> AnisetteData {
+    static func validateAndCreateAnisetteData(from headers: AnisetteRequestHeaders) throws -> SWSign.AnisetteData {
         try validateAndCreateAnisetteData(from: AnisetteHeadersDTO.toDictionary(from: headers))
     }
 
-    static func parseAnisetteData(from dictionary: [String: String]) throws -> AnisetteData {
+    static func parseAnisetteData(from dictionary: [String: String]) throws -> SWSign.AnisetteData {
         try validateAndCreateAnisetteData(from: dictionary)
     }
 
@@ -149,7 +149,7 @@ public extension AnisetteDataManager {
         SWSign.safeTimeZoneAbbreviation(for: timeZone, date: date)
     }
 
-    static func toHTTPHeaders(data: AnisetteData) -> [String: String] {
+    static func toHTTPHeaders(data: SWSign.AnisetteData) -> [String: String] {
         AnisetteHeadersDTO.toDictionary(from: data.toRequestHeaders())
     }
 
@@ -159,7 +159,7 @@ public extension AnisetteDataManager {
         existingAdiBlob: Data? = nil,
         headers: AnisetteRequestHeaders? = nil,
         onError: (@Sendable (Error) async throws -> Bool)?
-    ) async throws -> (data: AnisetteData, newAdiBlob: Data?) {
+    ) async throws -> (data: SWSign.AnisetteData, newAdiBlob: Data?) {
         do {
             return try await fetchAnisetteData(
                 mode: mode,
@@ -183,8 +183,8 @@ public extension AnisetteDataManager {
         headers: AnisetteRequestHeaders? = nil,
         onError: (@Sendable (Error) async throws -> Bool)? = nil,
         onSuccess: (@Sendable (URL) -> Void)? = nil
-    ) async throws -> (data: AnisetteData, newAdiBlob: Data?) {
-        guard !servers.isEmpty else { throw AnisetteError.noServersConfigured }
+    ) async throws -> (data: SWSign.AnisetteData, newAdiBlob: Data?) {
+        guard !servers.isEmpty else { throw SWSign.AnisetteError.noServersConfigured }
         let start = (startIndex >= 0 && startIndex < servers.count) ? startIndex : 0
         var lastError: Error?
         for tried in 0..<servers.count {
@@ -194,16 +194,18 @@ public extension AnisetteDataManager {
                     mode: .remote(server: serverURL),
                     identifier: identifier,
                     existingAdiBlob: existingAdiBlob,
-                    headers: headers,
-                    onError: onError
+                    headers: headers
                 )
                 onSuccess?(serverURL)
                 return result
             } catch {
+                if let onError {
+                    _ = try? await onError(error)
+                }
                 lastError = error
             }
         }
-        throw lastError ?? AnisetteError.allServersFailed
+        throw lastError ?? SWSign.AnisetteError.allServersFailed
     }
 
     func fetchServerList(from sourceURL: URL) async throws -> AnisetteServerData {
@@ -213,7 +215,7 @@ public extension AnisetteDataManager {
         #endif
         let (data, resp) = try await URLSession.shared.performRequest(req)
         guard let http = resp as? HTTPURLResponse, http.isSuccess else {
-            throw AnisetteError.serverListFetchFailed("HTTP \((resp as? HTTPURLResponse)?.safeStatusCode ?? -1)")
+            throw SWSign.AnisetteError.serverListFetchFailed("HTTP \((resp as? HTTPURLResponse)?.safeStatusCode ?? -1)")
         }
         return try JSONDecoder().decode(AnisetteServerData.self, from: data)
     }
@@ -225,7 +227,7 @@ public extension AnisetteDataManager {
         #endif
         let (data, resp) = try await URLSession.shared.performRequest(req)
         guard let http = resp as? HTTPURLResponse, http.isSuccess else {
-            throw AnisetteError.downloadFailed("HTTP \((resp as? HTTPURLResponse)?.safeStatusCode ?? -1)")
+            throw SWSign.AnisetteError.downloadFailed("HTTP \((resp as? HTTPURLResponse)?.safeStatusCode ?? -1)")
         }
         let decoder = JSONDecoder()
         if let direct = try? decoder.decode(ODAInfo.self, from: data), direct.url != nil || direct.base64Payload != nil {
@@ -236,11 +238,11 @@ public extension AnisetteDataManager {
         case .direct(let info): return info
         case .path(let pathStr):
             let target = (URL(string: pathStr)?.scheme != nil ? URL(string: pathStr) : URL(string: pathStr, relativeTo: serverSourceURL)?.absoluteURL) ?? fallbackODAURL
-            guard let target else { throw AnisetteError.missingODAEntry }
+            guard let target else { throw SWSign.AnisetteError.missingODAEntry }
             let (d, _) = try await URLSession.shared.performRequest(URLRequest(url: target))
             return try decoder.decode(ODAInfo.self, from: d)
         case .none:
-            guard let fallbackODAURL else { throw AnisetteError.missingODAEntry }
+            guard let fallbackODAURL else { throw SWSign.AnisetteError.missingODAEntry }
             let (d, _) = try await URLSession.shared.performRequest(URLRequest(url: fallbackODAURL))
             return try decoder.decode(ODAInfo.self, from: d)
         }
@@ -259,7 +261,7 @@ public extension AnisetteDataManager {
         }
         _ = try await AnisetteBinaryManager.ensureBinaries(from: source, destinationDirectory: libDir)
         #else
-        throw AnisetteError.providerNotReady("On-device CoreADI binary extraction is only supported on Apple platforms.")
+        throw SWSign.AnisetteError.providerNotReady("On-device CoreADI binary extraction is only supported on Apple platforms.")
         #endif
     }
 
@@ -272,7 +274,7 @@ public extension AnisetteDataManager {
             : .appleOfficialIPSW()
         _ = try await AnisetteBinaryManager.ensureBinaries(from: source, destinationDirectory: targetLibDir, forceRedownload: force)
         #else
-        throw AnisetteError.providerNotReady("On-device CoreADI binary extraction is only supported on Apple platforms.")
+        throw SWSign.AnisetteError.providerNotReady("On-device CoreADI binary extraction is only supported on Apple platforms.")
         #endif
     }
 }

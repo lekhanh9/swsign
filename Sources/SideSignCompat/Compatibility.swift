@@ -8,7 +8,6 @@
 
 import Foundation
 @_exported import SWSign
-import CodeSignKit
 
 public typealias AltSign                    = SWSignLogging
 public typealias ALTLogging                 = SWSignLogging
@@ -232,12 +231,14 @@ public extension DeveloperPortalAPI {
         try await addAppGroup(name: name, groupIdentifier: groupIdentifier, team: team, session: session)
     }
 
-    func update(_ appID: AppID, team: Team, session: Session) async throws -> AppID {
-        try await updateAppID(appID, team: team, session: session)
-    }
-
     func assign(_ appID: AppID, to appGroups: [AppGroup], team: Team, session: Session) async throws -> AppID {
         try await assignAppGroups(appGroups, to: appID, team: team, session: session)
+    }
+}
+
+public extension DeveloperPortal {
+    func update(_ appID: AppID, team: Team, session: Session) async throws -> AppID {
+        try await updateAppID(appID, team: team, session: session)
     }
 
     func fetchTeams(for account: Account, session: Session, completionHandler: @escaping @Sendable ([Team]?, Error?) -> Void) {
@@ -310,7 +311,10 @@ public extension DeveloperPortalAPI {
                     password: password,
                     anisetteData: anisetteData,
                     xcodeVersion: xcodeVersion,
-                    verificationHandler: verificationHandler
+                    machinePassword: nil,
+                    accountRepairHandler: DeveloperPortal.defaultAccountRepairHandler,
+                    verificationHandler: verificationHandler,
+                    anisetteRefresher: nil
                 )
                 completionHandler(authSession.account, authSession.session, nil)
             } catch {
