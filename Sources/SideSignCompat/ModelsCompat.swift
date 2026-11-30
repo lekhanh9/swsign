@@ -1,4 +1,3 @@
-import CodeSignKit
 import Foundation
 
 public struct DeviceData: Sendable, Codable, Equatable {

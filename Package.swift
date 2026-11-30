@@ -56,7 +56,7 @@ let package = Package(
                 .product(name: "Crypto", package: "swift-crypto"),
                 .product(name: "CryptoExtras", package: "swift-crypto"),
                 .product(name: "SwiftASN1", package: "swift-asn1"),
-                "CodeSignKit"
+                .product(name: "GhostCode", package: "ghost-code")
             ] + anisetteTargetDeps,
             path: "Sources/SWSign"
         ),
@@ -64,7 +64,7 @@ let package = Package(
             name: "SideSign",
             dependencies: [
                 "SWSign",
-                "CodeSignKit",
+                .product(name: "GhostCode", package: "ghost-code"),
                 .product(name: "Crypto", package: "swift-crypto")
             ] + anisetteTargetDeps,
             path: "Sources/SideSignCompat"
@@ -76,7 +76,7 @@ let package = Package(
                 .product(name: "Crypto", package: "swift-crypto"),
                 .product(name: "CryptoExtras", package: "swift-crypto"),
                 .product(name: "SwiftASN1", package: "swift-asn1"),
-                "CodeSignKit"
+                .product(name: "GhostCode", package: "ghost-code")
             ],
             path: "Tests/SWSignTests"
         )

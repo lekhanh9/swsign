@@ -30,6 +30,15 @@ enum TestFixtures {
             ASN1Helper.utcTime(now.addingTimeInterval(365 * 86400))
         ])
 
+        let extensions = ASN1Helper.contextExplicit(3, [
+            ASN1Helper.sequence([
+                ASN1Helper.sequence([
+                    try ASN1Helper.encodeOID("2.5.29.19"), // basicConstraints
+                    ASN1Helper.octetString(ASN1Helper.sequence([]))
+                ])
+            ])
+        ])
+
         let tbsCert = ASN1Helper.sequence([
             ASN1Helper.contextExplicit(0, [ASN1Helper.integer(2)]),
             ASN1Helper.unsignedInteger(rawBytes: serialBytes),
@@ -37,7 +46,8 @@ enum TestFixtures {
             name,
             validity,
             name,
-            spki
+            spki,
+            extensions
         ])
 
         let sig = try privateKey.signature(for: SHA256.hash(data: tbsCert), padding: .insecurePKCS1v1_5)

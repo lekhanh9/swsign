@@ -1,5 +1,4 @@
 import Foundation
-import CodeSignKit
 
 public struct AppBundle: Sendable, Identifiable, Hashable, Equatable {
     public var id: String { bundleIdentifier }
@@ -8,11 +7,7 @@ public struct AppBundle: Sendable, Identifiable, Hashable, Equatable {
     public let bundleIdentifier: String
     public let version: String
     public let buildVersion: String
-#if canImport(Darwin)
-    public let minimumiOSVersion: OperatingSystemVersion
-#else
     public let minimumiOSVersion: OSVersion
-#endif
     public let supportedDeviceTypes: DeviceType
     public let fileURL: URL
     public let iconName: String?
@@ -100,16 +95,7 @@ public struct AppBundle: Sendable, Identifiable, Hashable, Equatable {
         self.bundleIdentifier = bundleIdentifier
         self.version = parser.shortVersionString ?? "1.0"
         self.buildVersion = parser.buildVersion ?? "1"
-#if canImport(Darwin)
-        let osVer = parser.operatingSystemVersion
-        self.minimumiOSVersion = OperatingSystemVersion(
-            majorVersion: osVer.majorVersion,
-            minorVersion: osVer.minorVersion,
-            patchVersion: osVer.patchVersion
-        )
-#else
         self.minimumiOSVersion = parser.operatingSystemVersion
-#endif
         self.supportedDeviceTypes = parser.supportedDeviceTypes
         self.iconName = parser.primaryIconName
         self.provisioningProfile = try? ProvisioningProfile(fileURL: profileURL)

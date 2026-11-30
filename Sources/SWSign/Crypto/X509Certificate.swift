@@ -1,8 +1,9 @@
 import Foundation
-@_exported import struct CodeSignKit.X509Certificate
 
-public extension X509Certificate {
-    enum MetadataKey: String, Sendable, CaseIterable {
+public struct X509Certificate: Sendable, Codable, Equatable, Hashable, Identifiable {
+    public var id: String { serialNumberHex }
+
+    public enum MetadataKey: String, Sendable, CaseIterable {
         case identifier
         case machineName
         case machineIdentifier
@@ -25,7 +26,7 @@ public extension X509Certificate {
         case sourceEndpoint
     }
 
-    enum CertificateEndpoint: String, Sendable, Codable, CaseIterable {
+    public enum CertificateEndpoint: String, Sendable, Codable, CaseIterable {
         case developerServices2
         case developerPortal
 
@@ -39,105 +40,174 @@ public extension X509Certificate {
         }
     }
 
-    var serialNumberBytes: Data {
-        (try? ASN1Helper.parseTree(from: serialNumberDER).value) ?? Data()
+    public let rawDER: Data
+    public let serialNumberBytes: Data
+    public let serialNumberHex: String
+    public let issuerDER: Data
+    public let subjectDER: Data
+    public let subjectAttributes: [String: String]
+    public let issuerAttributes: [String: String]
+    public let notBefore: Date?
+    public let notAfter: Date?
+    public let subjectPublicKeyInfoDER: Data
+    public var metadata: [String: String]
+
+    public var commonName: String? { subjectAttributes["2.5.4.3"] }
+    public var organizationalUnit: String? { subjectAttributes["2.5.4.11"] }
+    public var organization: String? { subjectAttributes["2.5.4.10"] }
+    public var country: String? { subjectAttributes["2.5.4.6"] }
+    public var teamIdentifier: String? { organizationalUnit }
+
+    public var subjectSummary: String {
+        commonName ?? organizationalUnit ?? organization ?? serialNumberHex
     }
 
-    var teamIdentifier: String? { organizationalUnit }
-    var name: String { commonName ?? subjectSummary }
-    var serialNumber: String { serialNumberHex }
-    var data: Data? { rawDER }
-    var creationDate: Date { notBefore ?? .distantPast }
-    var expiryDate: Date { notAfter ?? .distantPast }
-    var x509: X509Certificate { self }
+    public var name: String { commonName ?? subjectSummary }
+    public var serialNumber: String { serialNumberHex }
+    public var data: Data? { rawDER }
+    public var creationDate: Date { notBefore ?? .distantPast }
+    public var expiryDate: Date { notAfter ?? .distantPast }
+    public var x509: X509Certificate { self }
 
-    subscript(key: MetadataKey) -> String? {
+    public subscript(key: MetadataKey) -> String? {
         get { metadata[key.rawValue] }
         set { metadata[key.rawValue] = newValue }
     }
 
-    var identifier: String? {
+    public var identifier: String? {
         get { self[.identifier] }
         set { self[.identifier] = newValue }
     }
-    var machineName: String? {
+    public var machineName: String? {
         get { self[.machineName] }
         set { self[.machineName] = newValue }
     }
-    var machineIdentifier: String? {
+    public var machineIdentifier: String? {
         get { self[.machineIdentifier] }
         set { self[.machineIdentifier] = newValue }
     }
-    var requesterEmail: String? {
+    public var requesterEmail: String? {
         get { self[.requesterEmail] }
         set { self[.requesterEmail] = newValue }
     }
-    var requesterFirstName: String? {
+    public var requesterFirstName: String? {
         get { self[.requesterFirstName] }
         set { self[.requesterFirstName] = newValue }
     }
-    var requesterLastName: String? {
+    public var requesterLastName: String? {
         get { self[.requesterLastName] }
         set { self[.requesterLastName] = newValue }
     }
-    var displayName: String? {
+    public var displayName: String? {
         get { self[.displayName] }
         set { self[.displayName] = newValue }
     }
-    var certificateType: String? {
+    public var certificateType: String? {
         get { self[.certificateType] }
         set { self[.certificateType] = newValue }
     }
-    var certificateTypeName: String? {
+    public var certificateTypeName: String? {
         get { self[.certificateTypeName] }
         set { self[.certificateTypeName] = newValue }
     }
-    var certificateTypeId: String? {
+    public var certificateTypeId: String? {
         get { self[.certificateTypeId] }
         set { self[.certificateTypeId] = newValue }
     }
-    var platform: String? {
+    public var platform: String? {
         get { self[.platform] }
         set { self[.platform] = newValue }
     }
-    var platformName: String? {
+    public var platformName: String? {
         get { self[.platformName] }
         set { self[.platformName] = newValue }
     }
-    var isManaged: Bool? {
+    public var isManaged: Bool? {
         get { self[.isManaged].flatMap { Bool($0) } }
         set { self[.isManaged] = newValue.map { String($0) } }
     }
-    var status: String? {
+    public var status: String? {
         get { self[.status] }
         set { self[.status] = newValue }
     }
-    var ownerName: String? {
+    public var ownerName: String? {
         get { self[.ownerName] }
         set { self[.ownerName] = newValue }
     }
-    var ownerId: String? {
+    public var ownerId: String? {
         get { self[.ownerId] }
         set { self[.ownerId] = newValue }
     }
-    var autoRotationEnabled: Bool? {
+    public var autoRotationEnabled: Bool? {
         get { self[.autoRotationEnabled].flatMap { Bool($0) } }
         set { self[.autoRotationEnabled] = newValue.map { String($0) } }
     }
-    var requestedDate: String? {
+    public var requestedDate: String? {
         get { self[.requestedDate] }
         set { self[.requestedDate] = newValue }
     }
-    var serialNumDecimal: String? {
+    public var serialNumDecimal: String? {
         get { self[.serialNumDecimal] }
         set { self[.serialNumDecimal] = newValue }
     }
-    var sourceEndpoint: CertificateEndpoint? {
+    public var sourceEndpoint: CertificateEndpoint? {
         get { self[.sourceEndpoint].flatMap { CertificateEndpoint(rawValue: $0) } }
         set { self[.sourceEndpoint] = newValue?.rawValue }
     }
 
-    init?(data: Data, metadata: [String: String] = [:]) {
+    public init?(der: Data, metadata: [String: String] = [:]) {
+        guard let root = try? ASN1Helper.parseTree(from: der),
+              root.tag == 0x30,
+              root.children.count >= 3 else {
+            return nil
+        }
+
+        let tbs = root.children[0]
+        guard tbs.tag == 0x30, tbs.children.count >= 6 else {
+            return nil
+        }
+
+        var idx = 0
+        // Optional version [0] EXPLICIT
+        if tbs.children[idx].tag == 0xA0 {
+            idx += 1
+        }
+        guard idx + 5 < tbs.children.count else { return nil }
+
+        let serialNode = tbs.children[idx]
+        guard serialNode.tag == 0x02 else { return nil }
+        let serialBytes = serialNode.value
+        let trimmedSerial = serialBytes.drop(while: { $0 == 0 })
+        let serialHexBytes = trimmedSerial.isEmpty ? Data([0]) : Data(trimmedSerial)
+        let serialHex = serialHexBytes.map { String(format: "%02X", $0) }.joined()
+
+        // signature alg: idx + 1
+        let issuerNode = tbs.children[idx + 2]
+        let validityNode = tbs.children[idx + 3]
+        let subjectNode = tbs.children[idx + 4]
+        let spkiNode = tbs.children[idx + 5]
+
+        var parsedNotBefore: Date?
+        var parsedNotAfter: Date?
+        if validityNode.children.count >= 2 {
+            parsedNotBefore = ASN1Helper.decodeTime(validityNode.children[0])
+            parsedNotAfter = ASN1Helper.decodeTime(validityNode.children[1])
+        }
+
+        self.rawDER = der
+        self.serialNumberBytes = serialBytes
+        self.serialNumberHex = serialHex
+        self.issuerDER = issuerNode.rawData
+        self.subjectDER = subjectNode.rawData
+        self.issuerAttributes = Self.parseNameAttributes(issuerNode)
+        self.subjectAttributes = Self.parseNameAttributes(subjectNode)
+        self.notBefore = parsedNotBefore
+        self.notAfter = parsedNotAfter
+        self.subjectPublicKeyInfoDER = spkiNode.rawData
+        self.metadata = metadata
+    }
+
+    public init?(data: Data, metadata: [String: String] = [:]) {
         if let str = String(data: data, encoding: .utf8), str.contains("-----BEGIN "),
            let pemDER = ASN1Helper.decodePEM(str) {
             self.init(der: pemDER, metadata: metadata)
@@ -146,7 +216,7 @@ public extension X509Certificate {
         }
     }
 
-    init?(
+    public init?(
         data: Data,
         identifier: String? = nil,
         machineName: String? = nil,
@@ -190,6 +260,52 @@ public extension X509Certificate {
         if let requestedDate { self.requestedDate = requestedDate }
         if let serialNumDecimal { self.serialNumDecimal = serialNumDecimal }
         if let sourceEndpoint { self.sourceEndpoint = sourceEndpoint }
+    }
+
+    private static func parseNameAttributes(_ nameNode: ASN1TLV) -> [String: String] {
+        var result: [String: String] = [:]
+        for rdn in nameNode.children {
+            for atv in rdn.children where atv.children.count >= 2 {
+                let oidNode = atv.children[0]
+                let valNode = atv.children[1]
+                if oidNode.tag == 0x06 {
+                    let oid = ASN1Helper.decodeOID(oidNode.value)
+                    if let str = ASN1Helper.decodeString(valNode) {
+                        result[oid] = str
+                    }
+                }
+            }
+        }
+        return result
+    }
+
+    public static func == (lhs: X509Certificate, rhs: X509Certificate) -> Bool {
+        lhs.rawDER == rhs.rawDER
+    }
+
+    public func hash(into hasher: inout Hasher) {
+        hasher.combine(rawDER)
+    }
+
+    enum CodingKeys: String, CodingKey {
+        case rawDER
+        case metadata
+    }
+
+    public init(from decoder: Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        let der = try container.decode(Data.self, forKey: .rawDER)
+        let meta = try container.decodeIfPresent([String: String].self, forKey: .metadata) ?? [:]
+        guard let parsed = X509Certificate(der: der, metadata: meta) else {
+            throw DecodingError.dataCorruptedError(forKey: .rawDER, in: container, debugDescription: "Invalid X.509 DER certificate")
+        }
+        self = parsed
+    }
+
+    public func encode(to encoder: Encoder) throws {
+        var container = encoder.container(keyedBy: CodingKeys.self)
+        try container.encode(rawDER, forKey: .rawDER)
+        try container.encode(metadata, forKey: .metadata)
     }
 }
 
