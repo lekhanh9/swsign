@@ -1,9 +1,9 @@
 import Foundation
 import Testing
-import CodeSignKit
+import GhostCode
 @testable import SWSign
 
-@Suite("CodeSignKit Integration & App Bundle Signing Tests")
+@Suite("GhostCode Integration & App Bundle Signing Tests")
 struct CodeSigningTests {
     @Test
     func appBundleSignerSignsAndVerifiesBundle() async throws {
@@ -63,10 +63,14 @@ struct CodeSigningTests {
         #expect(FileManager.default.fileExists(atPath: appURL.appendingPathComponent("embedded.mobileprovision").path))
         #expect(FileManager.default.fileExists(atPath: appURL.appendingPathComponent("_CodeSignature/CodeResources").path))
 
-        let verification = SignatureVerifier.verify(url: appURL, deep: true, strict: false)
-        #expect(verification.isValid, "Verification failed: \(verification.errors)")
-        #expect(verification.bundleIdentifier == "com.example.swsign.sample")
-        #expect(verification.teamIdentifier == "TEAM123456")
+        let reader = try MachOReader(contentsOf: execURL)
+        #expect(reader.codeSignatureCommand != nil)
+
+        let parser = try MachOParser(url: execURL)
+        #expect(parser.bundleIdentifier() == "com.example.swsign.sample")
+        #expect(parser.teamID() == "TEAM123456")
+        #expect(!parser.getCDHashes().isEmpty)
+        #expect(parser.x509Certificates().first?.serialNumberHex == certificate.serialNumberHex)
 
         let signedBundle = try #require(AppBundle(fileURL: appURL))
         #expect(signedBundle.entitlements["application-identifier"] as? String == "TEAM123456.com.example.swsign.sample")

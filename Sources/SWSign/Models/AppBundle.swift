@@ -1,5 +1,4 @@
 import Foundation
-import CodeSignKit
 
 public struct AppBundle: Sendable, Identifiable, Hashable, Equatable {
     public var id: String { bundleIdentifier }
