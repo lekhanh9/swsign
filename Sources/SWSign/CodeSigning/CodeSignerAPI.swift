@@ -42,10 +42,7 @@ public struct AppBundleSigner: CodeSignerAPI, Sendable {
             throw CertificateError.invalidData(cause: "Signing certificate DER data is missing")
         }
 
-        let contentSigner = try Self.makeContentSigner(
-            privateKeyData: keyStore.privateKey,
-            certificateDER: certDER
-        )
+        let contentSigner = try Self.makeContentSigner(privateKeyData: keyStore.privateKey)
         let signer = GhostSigner()
 
         do {
@@ -207,13 +204,8 @@ public struct AppBundleSigner: CodeSignerAPI, Sendable {
         }
     }
 
-    private static func makeContentSigner(
-        privateKeyData: Data,
-        certificateDER: Data
-    ) throws -> PKCS7ContentSigner {
-        let leaf = try GhostCode.X509Certificate(der: certificateDER)
-        if leaf.usesRSA {
-            let rsaKey = try PKCS12Parser.loadRSAPrivateKey(from: privateKeyData)
+    private static func makeContentSigner(privateKeyData: Data) throws -> PKCS7ContentSigner {
+        if let rsaKey = try? PKCS12Parser.loadRSAPrivateKey(from: privateKeyData) {
             return { attributes in
                 let digest = SHA256.hash(data: attributes)
                 let signature = try rsaKey.signature(for: digest, padding: .insecurePKCS1v1_5)
