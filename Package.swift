@@ -47,7 +47,7 @@ let package = Package(
     dependencies: [
         .package(url: "https://github.com/apple/swift-crypto.git", exact: "4.3.1"),
         .package(url: "https://github.com/apple/swift-asn1.git", exact: "1.6.0"),
-        .package(url: "https://github.com/mahee96/CodeSignKit", branch: "main")
+        .package(url: "https://github.com/lekhanh9/ghost-code.git", branch: "main")
     ] + anisettePackageDeps,
     targets: [
         .target(
