@@ -7,7 +7,11 @@ public struct AppBundle: Sendable, Identifiable, Hashable, Equatable {
     public let bundleIdentifier: String
     public let version: String
     public let buildVersion: String
+#if canImport(Darwin)
+    public let minimumiOSVersion: OperatingSystemVersion
+#else
     public let minimumiOSVersion: OSVersion
+#endif
     public let supportedDeviceTypes: DeviceType
     public let fileURL: URL
     public let iconName: String?
@@ -95,7 +99,16 @@ public struct AppBundle: Sendable, Identifiable, Hashable, Equatable {
         self.bundleIdentifier = bundleIdentifier
         self.version = parser.shortVersionString ?? "1.0"
         self.buildVersion = parser.buildVersion ?? "1"
-        self.minimumiOSVersion = parser.operatingSystemVersion
+        let minOS = parser.operatingSystemVersion
+#if canImport(Darwin)
+        self.minimumiOSVersion = OperatingSystemVersion(
+            majorVersion: minOS.majorVersion,
+            minorVersion: minOS.minorVersion,
+            patchVersion: minOS.patchVersion
+        )
+#else
+        self.minimumiOSVersion = minOS
+#endif
         self.supportedDeviceTypes = parser.supportedDeviceTypes
         self.iconName = parser.primaryIconName
         self.provisioningProfile = try? ProvisioningProfile(fileURL: profileURL)
