@@ -153,10 +153,11 @@ public struct MachOParser: Sendable {
     }
 
     public func teamID() -> String? {
-        guard let cd = primaryCodeDirectoryBlob(), cd.count >= 40 else { return nil }
+        guard let cd = primaryCodeDirectoryBlob(), cd.count >= 52 else { return nil }
         let version = Self.readUInt32BE(cd, at: 8)
         guard version >= GhostCodeConstants.CodeSigning.CS_SUPPORTSTEAMID else { return nil }
-        let teamOffset = Int(Self.readUInt32BE(cd, at: 36))
+        let teamOffset = Int(Self.readUInt32BE(cd, at: 48))
+        guard teamOffset > 0 else { return nil }
         return Self.readNullTerminatedUTF8(in: cd, at: teamOffset)
     }
 
