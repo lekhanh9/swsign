@@ -78,9 +78,8 @@ public final class SRPClient: @unchecked Sendable {
         let u = BigUInt(data: Data(uHasher.finalize()))
         guard !u.isZero else { return nil }
 
-        // Inner digest H(username + ":" + passwordBytes)
+        // Inner digest H(":" + passwordBytes) — Apple corecrypto ccsrp uses empty identity when deriving x
         var innerHasher = SHA256()
-        innerHasher.update(data: Data(username.utf8))
         innerHasher.update(data: Data(":".utf8))
         innerHasher.update(data: password)
         let innerDigest = Data(innerHasher.finalize())

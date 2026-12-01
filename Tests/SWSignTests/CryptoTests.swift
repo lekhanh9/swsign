@@ -40,9 +40,8 @@ struct CryptoTests {
         let nBytes = n.toData(paddedTo: 256)
         let gBytes = g.toData(paddedTo: 256)
 
-        // Compute verifier v = g^x mod N on simulated server
+        // Compute verifier v = g^x mod N matching Apple corecrypto ccsrp H(":" || passwordBytes)
         var innerH = SHA256()
-        innerH.update(data: Data(username.utf8))
         innerH.update(data: Data(":".utf8))
         innerH.update(data: passwordBytes)
         var xH = SHA256()
