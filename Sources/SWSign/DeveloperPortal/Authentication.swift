@@ -520,25 +520,19 @@ public extension DeveloperPortal {
             responseDict = try await sendAuthenticationRequest(parameters: parameters, anisetteData: anisetteData, xcodeVersion: xcodeVersion)
         } catch DeveloperPortalError.stepUpTwoFactorRequired {
             guard let verificationHandler else { throw DeveloperPortalError.requiresTwoFactorAuthentication }
-            var req: TwoFactorRequest = .trustedDevice(error: nil)
-            var verified = false
-            for _ in 1...3 {
-                switch try await verificationHandler(req) {
-                case .verificationCode(let code):
-                    switch try await validateTrustedDevice2FACode(code: code, context: context) {
-                    case .success: verified = true
-                    case .retry(let msg): req = .trustedDevice(error: msg)
-                    }
-                case .cancel:
-                    throw DeveloperPortalError.userCancelled
-                default:
-                    throw DeveloperPortalError.invalid2FAResponse(cause: "Unsupported 2FA response")
-                }
-                if verified { break }
+            // Trigger trusted-device 2FA push before prompting when Apple requests step-up verification (-22411).
+            var preSent = false
+            if (try? await sendTrustedDeviceCodeRequest(context: context)) != nil {
+                preSent = true
             }
-            guard verified else {
-                throw DeveloperPortalError.incorrectVerificationCode(cause: "Failed step-up 2FA verification")
-            }
+            try await handle2FARequest(
+                isTrustedDevice: true,
+                completeResponse: nil,
+                statusDict: nil,
+                context: context,
+                verificationHandler: verificationHandler,
+                codeAlreadySent: preSent
+            )
             try? await Task.sleep(nanoseconds: 1_000_000_000)
             responseDict = try await sendAuthenticationRequest(parameters: parameters, anisetteData: anisetteData, xcodeVersion: xcodeVersion)
         }
@@ -605,7 +599,7 @@ public extension DeveloperPortal {
 
     private func handle2FARequest(
         isTrustedDevice: Bool,
-        completeResponse: [String: any Sendable],
+        completeResponse: [String: any Sendable]?,
         statusDict: [String: any Sendable]?,
         context: TwoFactorAuthContext,
         verificationHandler: VerificationHandler?,
@@ -667,8 +661,9 @@ public extension DeveloperPortal {
     private func sendTrustedDeviceCodeRequest(context: TwoFactorAuthContext) async throws {
         var req = make2FARequest(url: Constants.URLs.trustedDevice, context: context)
         req.httpMethod = "GET"
-        let (_, resp) = try await session.performRequest(req)
+        let (data, resp) = try await session.performRequest(req)
         let code = (resp as? HTTPURLResponse)?.safeStatusCode ?? 0
+        try throwIfXMLUIAlert(in: data)
         guard code == HTTPStatusCodes.ok else {
             throw ServerError.badServerResponse(reason: "Trusted device 2FA request failed (HTTP \(code))", jsonPayload: "")
         }
@@ -682,10 +677,27 @@ public extension DeveloperPortal {
             format: .xml,
             options: 0
         )
-        let (_, resp) = try await session.performRequest(req)
+        let (data, resp) = try await session.performRequest(req)
         let code = (resp as? HTTPURLResponse)?.safeStatusCode ?? 0
+        try throwIfXMLUIAlert(in: data)
+        if let dict = parsePlistOrJSON(data), let ec = dict["ec"] as? Int, ec != 0 {
+            let em = (dict["em"] as? String) ?? "Phone 2FA request failed"
+            throw ServerError.underlyingError(code: ec, message: em)
+        }
         guard code == HTTPStatusCodes.ok else {
             throw ServerError.badServerResponse(reason: "Phone 2FA request failed (HTTP \(code))", jsonPayload: "")
+        }
+    }
+
+    private func throwIfXMLUIAlert(in data: Data) throws {
+        guard let str = String(data: data, encoding: .utf8), !str.contains("<pinView") else { return }
+        guard let alertRange = str.range(of: #"<alert(?![^>]*\bid=)[^>]*>"#, options: .regularExpression) else { return }
+        let tag = String(str[alertRange])
+        if let msgRange = tag.range(of: #"(?<=message=")[^"]+"#, options: .regularExpression) {
+            throw DeveloperPortalError.invalid2FAResponse(cause: String(tag[msgRange]))
+        }
+        if let titleRange = tag.range(of: #"(?<=title=")[^"]+"#, options: .regularExpression) {
+            throw DeveloperPortalError.invalid2FAResponse(cause: String(tag[titleRange]))
         }
     }
 
