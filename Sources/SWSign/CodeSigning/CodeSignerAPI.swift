@@ -291,8 +291,10 @@ public struct AppBundleSigner: CodeSignerAPI, Sendable {
 
         let ecKey = try loadECPrivateKey(from: privateKeyData)
         return { attributes in
-            let digest = SHA256.hash(data: attributes)
-            let signature = try ecKey.signature(for: digest)
+            // P256.signature(for: Data) hashes the message with SHA-256 itself. GhostCode
+            // supplies the raw CMS authenticated attributes here, so pre-hashing would
+            // produce an invalid double-hashed ECDSA signature that iOS rejects at install.
+            let signature = try ecKey.signature(for: attributes)
             return signature.derRepresentation
         }
     }
