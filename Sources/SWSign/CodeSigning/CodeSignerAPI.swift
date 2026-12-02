@@ -81,49 +81,15 @@ public struct AppBundleSigner: CodeSignerAPI, Sendable {
         try matchedProfile.data.write(to: profileURL)
 
         // 1. Sign nested frameworks and dylibs inside Frameworks/
-        let frameworksURL = bundle.fileURL.appendingPathComponent("Frameworks")
-        if FileManager.default.fileExists(atPath: frameworksURL.path),
-           let items = try? FileManager.default.contentsOfDirectory(
-               at: frameworksURL,
-               includingPropertiesForKeys: nil,
-               options: [.skipsHiddenFiles]
-           ) {
-            for item in items.sorted(by: { $0.lastPathComponent < $1.lastPathComponent }) {
-                let ext = item.pathExtension.lowercased()
-                if ext == "framework" {
-                    let frameworkName = item.deletingPathExtension().lastPathComponent
-                    let directExec = item.appendingPathComponent(frameworkName)
-                    let macExec = item.appendingPathComponent("Versions/Current/\(frameworkName)")
-                    let frameworkExec = FileManager.default.fileExists(atPath: directExec.path) ? directExec : macExec
-                    if FileManager.default.fileExists(atPath: frameworkExec.path) {
-                        verboseLog("[SWSign] Signing framework binary: \(frameworkExec.path)")
-                        try signer.sign(
-                            binaryURL: frameworkExec,
-                            identifier: frameworkName,
-                            entitlements: nil,
-                            rawCertificate: certDER,
-                            teamID: matchedProfile.teamIdentifier,
-                            subjectCommonName: subjectCommonName,
-                            contentSigner: contentSigner
-                        )
-                        progress?.completedUnitCount += 1
-                    }
-                } else if ext == "dylib" {
-                    let dylibName = item.deletingPathExtension().lastPathComponent
-                    verboseLog("[SWSign] Signing dylib: \(item.path)")
-                    try signer.sign(
-                        binaryURL: item,
-                        identifier: dylibName,
-                        entitlements: nil,
-                        rawCertificate: certDER,
-                        teamID: matchedProfile.teamIdentifier,
-                        subjectCommonName: subjectCommonName,
-                        contentSigner: contentSigner
-                    )
-                    progress?.completedUnitCount += 1
-                }
-            }
-        }
+        try signFrameworksDirectory(
+            bundle.fileURL.appendingPathComponent("Frameworks"),
+            signer: signer,
+            certDER: certDER,
+            teamID: matchedProfile.teamIdentifier,
+            subjectCommonName: subjectCommonName,
+            contentSigner: contentSigner,
+            progress: progress
+        )
 
         // 2. Sign embedded .appex extensions bottom-up with each extension's own matched profile & entitlements
         for extBundle in bundle.appExtensions.sorted(by: { $0.bundleIdentifier < $1.bundleIdentifier }) {
@@ -145,7 +111,12 @@ public struct AppBundleSigner: CodeSignerAPI, Sendable {
         }
 
         let execName = executableURL.lastPathComponent
-        let codeResourcesData = try BundleSealer.generateCodeResources(for: bundle.fileURL, executableName: execName)
+        let codeResourcesData = try BundleSealer.generateCodeResources(
+            for: bundle.fileURL,
+            executableName: execName,
+            writeToBundle: true,
+            sealNestedBundles: true
+        )
         let infoPlistData = try? Data(contentsOf: bundle.infoPlistURL)
 
         verboseLog("[SWSign] Signing bundle executable: \(executableURL.path) [\(bundle.bundleIdentifier)]")
@@ -163,6 +134,111 @@ public struct AppBundleSigner: CodeSignerAPI, Sendable {
         )
         try exeData.write(to: executableURL)
         progress?.completedUnitCount += 1
+    }
+
+    /// Recursively signs `.framework` bundles and standalone `.dylib` libraries inside `Frameworks/`.
+    private func signFrameworksDirectory(
+        _ frameworksURL: URL,
+        signer: GhostSigner,
+        certDER: Data,
+        teamID: String,
+        subjectCommonName: String?,
+        contentSigner: @escaping PKCS7ContentSigner,
+        progress: Progress?
+    ) throws {
+        let fm = FileManager.default
+        guard fm.fileExists(atPath: frameworksURL.path),
+              let items = try? fm.contentsOfDirectory(
+                  at: frameworksURL,
+                  includingPropertiesForKeys: nil,
+                  options: [.skipsHiddenFiles]
+              ) else {
+            return
+        }
+
+        for item in items.sorted(by: { $0.lastPathComponent < $1.lastPathComponent }) {
+            let ext = item.pathExtension.lowercased()
+            if ext == "framework" {
+                let defaultName = item.deletingPathExtension().lastPathComponent
+                let currentVersionURL = item.appendingPathComponent("Versions/Current")
+                let bundleRoot = fm.fileExists(atPath: currentVersionURL.path)
+                    ? currentVersionURL.resolvingSymlinksInPath()
+                    : item
+
+                try signFrameworksDirectory(
+                    bundleRoot.appendingPathComponent("Frameworks"),
+                    signer: signer,
+                    certDER: certDER,
+                    teamID: teamID,
+                    subjectCommonName: subjectCommonName,
+                    contentSigner: contentSigner,
+                    progress: progress
+                )
+
+                var fwBundleID = defaultName
+                var fwExecName = defaultName
+                var fwInfoPlistData: Data? = nil
+
+                for plistCandidate in [
+                    bundleRoot.appendingPathComponent("Info.plist"),
+                    bundleRoot.appendingPathComponent("Resources/Info.plist")
+                ] {
+                    if let data = try? Data(contentsOf: plistCandidate) {
+                        fwInfoPlistData = data
+                        if let plist = try? PropertyListSerialization.propertyList(from: data, options: [], format: nil) as? [String: Any] {
+                            if let id = plist["CFBundleIdentifier"] as? String, !id.isEmpty {
+                                fwBundleID = id
+                            }
+                            if let exe = plist["CFBundleExecutable"] as? String, !exe.isEmpty {
+                                fwExecName = exe
+                            }
+                        }
+                        break
+                    }
+                }
+
+                let fwExecURL = bundleRoot.appendingPathComponent(fwExecName)
+                guard fm.fileExists(atPath: fwExecURL.path) else {
+                    continue
+                }
+
+                let fwCodeResources = try BundleSealer.generateCodeResources(
+                    for: bundleRoot,
+                    executableName: fwExecName,
+                    writeToBundle: true,
+                    sealNestedBundles: true
+                )
+
+                verboseLog("[SWSign] Signing framework bundle: \(bundleRoot.path) [\(fwBundleID)]")
+                var fwData = try Data(contentsOf: fwExecURL)
+                try signer.sign(
+                    binaryData: &fwData,
+                    identifier: fwBundleID,
+                    entitlements: nil,
+                    rawCertificate: certDER,
+                    infoPlistData: fwInfoPlistData,
+                    resourceDirData: fwCodeResources,
+                    teamID: teamID,
+                    subjectCommonName: subjectCommonName,
+                    contentSigner: contentSigner
+                )
+                try fwData.write(to: fwExecURL)
+                progress?.completedUnitCount += 1
+            } else if ext == "dylib" {
+                let dylibName = item.deletingPathExtension().lastPathComponent
+                verboseLog("[SWSign] Signing dylib: \(item.path)")
+                try signer.sign(
+                    binaryURL: item,
+                    identifier: dylibName,
+                    entitlements: nil,
+                    rawCertificate: certDER,
+                    teamID: teamID,
+                    subjectCommonName: subjectCommonName,
+                    contentSigner: contentSigner
+                )
+                progress?.completedUnitCount += 1
+            }
+        }
     }
 
     private func matchProfile(for app: AppBundle, in profiles: [ProvisioningProfile]) -> ProvisioningProfile? {
